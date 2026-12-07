@@ -1,0 +1,30 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: goods-admin
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/admin_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123456
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+      database: 0
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+# 本地文件存储（商品图片）
+file:
+  upload-dir: "${FILE_UPLOAD_DIR:D:/xvexi/uploads}"
+mybatis-plus:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.admin.entity
+# jwt：商品后台独立密钥，交易系统不通用（各自独立登录）
+jwt:
+  secret: goods-admin-sso-secret-key-goods-admin-2026
+  expire: 3600000

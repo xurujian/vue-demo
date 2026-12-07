@@ -1,0 +1,45 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: trade-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/admin_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123456
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+      database: 0
+mybatis-plus:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.trade.entity
+# 订单：超过支付时限（分钟）仍未支付，由定时任务自动更新为「订单超时」
+order:
+  timeout-minutes: 20
+# jwt：交易系统独立密钥，商品后台不通用（各自独立登录）
+jwt:
+  secret: trade-server-secret-key-trade-server-2026
+  expire: 3600000
+# 支付宝沙箱（电脑网站支付）
+alipay:
+  # 沙箱网关
+  gateway-url: https://openapi-sandbox.dl.alipaydev.com/gateway.do
+  # 沙箱应用 APPID（sandbox 默认应用，绑定商家账号 PID：2088721122331804；可通过环境变量 ALIPAY_APP_ID 覆盖）
+  app-id: "${ALIPAY_APP_ID:9021000173660424}"
+  # 应用私钥：优先取环境变量 ALIPAY_PRIVATE_KEY；为空时从 private-key-path 指向的本地文件读取
+  private-key: ${ALIPAY_PRIVATE_KEY:}
+  private-key-path: "${ALIPAY_PRIVATE_KEY_PATH:D:/xvexi/secrets/alipay-app-private-key.txt}"
+  # 支付宝公钥：优先取环境变量 ALIPAY_PUBLIC_KEY；为空时从 alipay-public-key-path 指向的本地文件读取
+  alipay-public-key: ${ALIPAY_PUBLIC_KEY:}
+  alipay-public-key-path: "${ALIPAY_PUBLIC_KEY_PATH:D:/xvexi/secrets/alipay-public-key.txt}"
+  # 异步通知地址（交易系统 8081），沙箱回调需要公网可访问；本地开发靠前端轮询 /order/pay/status/{id} 兜底
+  notify-url: ${ALIPAY_NOTIFY_URL:http://localhost:8081/order/notify}
+  # 支付完成后跳转的前端订单列表
+  return-url: ${ALIPAY_RETURN_URL:http://localhost:5173/order/list}
+  sign-type: RSA2
+  charset: UTF-8
+  product-code: FAST_INSTANT_TRADE_PAY

@@ -1,0 +1,33 @@
+package com.trade.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Data
+@TableName("sys_user")
+public class SysUser {
+
+    @TableId(type = IdType.AUTO)
+    private Long id;
+
+    private String username;
+
+    private String password;
+
+    private String nickname;
+
+    private String phone;
+
+    private Integer status;
+
+    /** ROOT-超级管理员 ADMIN-后台用户 USER-普通用户 */
+    private String role;
+
+    private LocalDateTime createTime;
+
+    private LocalDateTime updateTime;
+}
