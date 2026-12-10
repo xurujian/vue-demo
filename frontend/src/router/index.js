@@ -50,6 +50,25 @@ const routes = [
         meta: { title: '收货地址' }
       },
       {
+        // 顾客咨询页：进入即可提问，AI 自动回复
+        path: 'service/consult',
+        name: 'service-consult',
+        component: () => import('@/views/service/ServiceConsultView.vue'),
+        meta: { title: '客服管理' }
+      },
+      {
+        // 后台人工客服工作台：处理转人工会话
+        path: 'service/workbench',
+        name: 'service-workbench',
+        component: () => import('@/views/service/ServiceManageView.vue'),
+        meta: { title: '客服工作台' }
+      },
+      {
+        // 兼容旧客服工作台地址
+        path: 'service/manage',
+        redirect: '/service/workbench'
+      },
+      {
         path: 'system/user',
         name: 'system-user',
         component: () => import('@/views/system/UserManageView.vue'),
@@ -75,8 +94,8 @@ const router = createRouter({
 
 // 交易系统路由（下单/订单/地址）需要交易系统登录态，其余页面需要商品后台登录态
 const TRADE_ROUTE_PREFIX = '/order/'
-// 普通用户（USER）只允许访问下单相关页面
-const ORDER_ONLY_PATHS = ['/order/create', '/order/list', '/order/address']
+// 普通用户（USER）只允许访问下单相关页面和客服咨询页
+const ORDER_ONLY_PATHS = ['/order/create', '/order/list', '/order/address', '/service/consult']
 
 // 路由守卫：对应系统未登录时跳转登录页，两个系统都已登录访问登录页则回首页
 router.beforeEach((to) => {
@@ -89,7 +108,7 @@ router.beforeEach((to) => {
     // 已登录访问登录页：按角色回各自首页
     return { path: getRole() === 'USER' ? '/order/create' : '/dashboard' }
   }
-  // 普通用户只能看下单相关页面
+  // 普通用户只能看下单相关页面与客服咨询页
   if (!to.meta.public && getRole() === 'USER' && !ORDER_ONLY_PATHS.includes(to.path)) {
     return { path: '/order/create' }
   }

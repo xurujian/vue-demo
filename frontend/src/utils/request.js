@@ -28,7 +28,10 @@ function createRequest(baseURL, tokenGetter) {
     (response) => {
       const res = response.data
       if (res.code !== 200) {
-        ElMessage.error(res.msg || '请求失败')
+        // silent：轮询类请求失败不弹提示，避免刷屏
+        if (!response.config.silent) {
+          ElMessage.error(res.msg || '请求失败')
+        }
         return Promise.reject(new Error(res.msg || '请求失败'))
       }
       return res
@@ -42,7 +45,7 @@ function createRequest(baseURL, tokenGetter) {
         // 动态导入，避免与 store、router 产生循环依赖
         const { default: router } = await import('@/router')
         router.replace('/login')
-      } else {
+      } else if (!error.config?.silent) {
         ElMessage.error(error.response?.data?.msg || error.message || '网络异常')
       }
       return Promise.reject(error)

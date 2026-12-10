@@ -24,7 +24,18 @@ order:
 jwt:
   secret: trade-server-secret-key-trade-server-2026
   expire: 3600000
-# 支付宝沙箱（电脑网站支付）
+# AI 客服：配好 API Key 后启用大模型自动回复；未配置或调用失败自动降级本地 FAQ 规则
+# DeepSeek 为 OpenAI 兼容接口，其他兼容服务改 base-url/model 即可
+ai:
+  enabled: ${AI_ENABLED:true}
+  base-url: ${AI_BASE_URL:https://api.deepseek.com}
+  # 切不可把 Key 提交到仓库，建议用环境变量注入
+  api-key: ${AI_API_KEY:}
+  model: ${AI_MODEL:deepseek-chat}
+  connect-timeout-seconds: 2
+  # 需小于前端 axios 10 秒超时，保证失败后还有时间走 FAQ 兑底
+  request-timeout-seconds: 6
+  max-history: 10
 alipay:
   # 沙箱网关
   gateway-url: https://openapi-sandbox.dl.alipaydev.com/gateway.do

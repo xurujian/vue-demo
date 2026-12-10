@@ -155,6 +155,43 @@ CREATE TABLE IF NOT EXISTS `sys_user_menu` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户菜单授权';
 
 -- ------------------------------------------------------------
+-- 9. 客服会话：service_ticket 会话头 + service_message 多轮消息
+--    （AI 自动回复：大模型优先，未配置 Key 时走本地 FAQ，未命中转人工）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `service_ticket` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT NOT NULL COMMENT '咨询用户',
+  `username` VARCHAR(50) DEFAULT NULL COMMENT '咨询账号昵称（提交时快照）',
+  `order_id` BIGINT DEFAULT NULL COMMENT '关联订单ID',
+  `order_no` VARCHAR(32) DEFAULT NULL COMMENT '关联订单号',
+  `content` VARCHAR(500) NOT NULL COMMENT '兼容旧版：首条咨询内容',
+  `reply` VARCHAR(500) DEFAULT NULL COMMENT '兼容旧版：客服回复',
+  `status` TINYINT DEFAULT 0 COMMENT '兼容旧版：0-待回复 1-已回复',
+  `need_human` TINYINT DEFAULT 0 COMMENT '1-需要人工介入 0-机器人接待',
+  `last_message` VARCHAR(500) DEFAULT NULL COMMENT '最后一条消息摘要',
+  `last_time` DATETIME DEFAULT NULL COMMENT '最后一条消息时间',
+  `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  `reply_time` DATETIME DEFAULT NULL COMMENT '回复时间',
+  `reply_by` VARCHAR(50) DEFAULT NULL COMMENT '回复人',
+  PRIMARY KEY (`id`),
+  KEY `idx_user_id` (`user_id`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='客服会话';
+
+CREATE TABLE IF NOT EXISTS `service_message` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `ticket_id` BIGINT NOT NULL COMMENT '会话ID',
+  `sender_type` VARCHAR(10) NOT NULL COMMENT 'USER-用户 AI-智能助手 STAFF-人工客服 SYSTEM-系统提示',
+  `sender_id` BIGINT DEFAULT NULL COMMENT '发送人ID（AI/SYSTEM 为空）',
+  `sender_name` VARCHAR(50) DEFAULT NULL COMMENT '发送人名称',
+  `content` VARCHAR(500) NOT NULL COMMENT '消息内容',
+  `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ticket_id` (`ticket_id`),
+  KEY `idx_ticket_msg` (`ticket_id`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='客服会话消息';
+
+-- ------------------------------------------------------------
 -- 初始账号：root（超级管理员）
 -- 已存在则跳过，不会覆盖已修改的密码
 -- ------------------------------------------------------------
@@ -162,7 +199,7 @@ INSERT IGNORE INTO `sys_user` (`id`, `username`, `password`, `nickname`, `phone`
 VALUES (1, 'admin', '$2a$10$DsTsOZVm3cL7.xhrZmcHRut0c3jTnS12xdlgmo2iI2gd32DA/h2UW', '超级管理员', NULL, 'ROOT', 1);
 
 -- ------------------------------------------------------------
--- 菜单数据（仅当前启用的 10 个菜单，固定 ID 便于与代码中的常量对应）
+-- 菜单数据（仅当前启用的 11 个菜单，固定 ID 便于与代码中的常量对应）
 -- 已废弃的旧菜单（角色管理/菜单管理/OA审批，ID 3/4/9/10/11）不再创建
 -- 说明：root 全量可见，无需授权记录；后台用户由 root 在「用户管理 → 授权菜单」中配置
 -- ------------------------------------------------------------
@@ -176,7 +213,8 @@ REPLACE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `path`, `component`, `p
 (12, 0, '首页',     '/dashboard',     'dashboard',                 NULL,              2, 'HomeFilled',   1, 1),
 (13, 5, '商品上架', '/goods/publish', 'goods/GoodsPublishView',    NULL,              2, 'Plus',         2, 1),
 (14, 7, '订单下单', '/order/create',  'order/OrderCreateView',     NULL,              2, 'ShoppingCart', 1, 1),
-(15, 7, '收货地址', '/order/address', 'order/AddressView',         NULL,              2, 'Location',     3, 1);
+(15, 7, '收货地址', '/order/address', 'order/AddressView',         NULL,              2, 'Location',     3, 1),
+(16, 0, '客服管理', '/service/manage', 'service/ServiceManageView', NULL,             2, 'Service',      5, 1);
 
 -- ------------------------------------------------------------
 -- 校验

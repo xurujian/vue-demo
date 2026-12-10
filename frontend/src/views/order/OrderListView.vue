@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createAlipayPayment, fetchOrderList, fetchPayStatus, refundOrder, returnOrder } from '@/api/order'
 import { resolveImageUrl, toImageList } from '@/utils/image'
+import ServiceChatDialog from '@/components/ServiceChatDialog.vue'
 
 const PAY_STATUS_PAID = 2
 const PAY_METHOD_TEXT = { ALIPAY: '支付宝' }
@@ -13,6 +14,15 @@ const payingId = ref(null)
 const checking = ref(false)
 const payDialogVisible = ref(false)
 const pendingOrder = ref(null)
+
+// 客服咨询对话框（可从订单行带入关联订单）
+const serviceVisible = ref(false)
+const serviceOrder = ref(null)
+
+function openService(row) {
+  serviceOrder.value = { id: row.id, orderNo: row.orderNo }
+  serviceVisible.value = true
+}
 
 // 支付状态轮询定时器
 let pollTimer = null
@@ -287,6 +297,11 @@ onUnmounted(stopPolling)
         <el-table-column label="下单时间" width="165">
           <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
         </el-table-column>
+        <el-table-column label="客服" width="80" fixed="right">
+          <template #default="{ row }">
+            <el-button type="primary" link @click="openService(row)">咨询</el-button>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="140" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -331,6 +346,12 @@ onUnmounted(stopPolling)
         <el-button type="primary" :loading="checking" @click="handlePaidManually">我已完成支付</el-button>
       </template>
     </el-dialog>
+
+    <ServiceChatDialog
+      v-model="serviceVisible"
+      :order-id="serviceOrder ? serviceOrder.id : null"
+      :order-no="serviceOrder ? serviceOrder.orderNo : ''"
+    />
   </div>
 </template>
 

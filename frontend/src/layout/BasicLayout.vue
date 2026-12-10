@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import * as Icons from '@element-plus/icons-vue'
 import { fetchMenuTree } from '@/api/menu'
 import { useUserStore } from '@/store/user'
+import ServiceChatDialog from '@/components/ServiceChatDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -49,6 +50,13 @@ const defaultMenus = [
     ]
   },
   {
+    id: 16,
+    menuName: '客服管理',
+    path: '/service/manage',
+    icon: 'Service',
+    children: []
+  },
+  {
     id: 1,
     menuName: '系统管理',
     path: '/system',
@@ -60,6 +68,7 @@ const defaultMenus = [
 ]
 
 const menus = ref([])
+const serviceVisible = ref(false)
 
 const pageTitle = computed(() => route.meta.title || '')
 
@@ -159,6 +168,13 @@ async function handleLogout() {
         <router-view />
       </el-main>
     </el-container>
+
+    <!-- 全局客服入口：所有登录用户都可在右下角咨询客服 -->
+    <el-button class="service-btn" type="primary" round @click="serviceVisible = true">
+      <el-icon><component :is="iconOf('Service')" /></el-icon>
+      <span>在线客服</span>
+    </el-button>
+    <ServiceChatDialog v-model="serviceVisible" />
   </el-container>
 </template>
 
@@ -222,5 +238,17 @@ async function handleLogout() {
   background-color: #f5f7fa;
   padding: 20px;
   overflow-y: auto;
+}
+
+.service-btn {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 1000;
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.35);
+}
+
+.service-btn .el-icon {
+  margin-right: 4px;
 }
 </style>
