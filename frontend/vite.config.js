@@ -14,7 +14,7 @@ export default defineConfig({
     proxy: {
       // 商品后台服务（goods-admin，8080）：商品、图片、用户、菜单、商品后台登录
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8082',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '')
       },
