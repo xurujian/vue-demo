@@ -1,0 +1,22 @@
+进入 `C:\Users\Administrator\es8` 目录再执行：
+
+### 启动命令
+
+```
+docker-compose -f docker-compose_mysql.yml up -d
+
+docker-compose -f docker-compose_all.yml up -d
+```
+
+### 停止命令
+
+```
+docker-compose -f docker-compose_mysql.yml down
+```
+直接进入mysql
+```
+docker exec -it root mysql -uroot -p123456
+```
+```
+# 启动
+docker-compose up -d
