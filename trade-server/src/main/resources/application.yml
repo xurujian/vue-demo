@@ -31,11 +31,20 @@ ai:
   base-url: ${AI_BASE_URL:https://api.deepseek.com}
   # 切不可把 Key 提交到仓库，建议用环境变量注入
   api-key: ${AI_API_KEY:}
-  model: ${AI_MODEL:deepseek-chat}
+  # DeepSeek 现行模型名：deepseek-flash（快、便宜）/ deepseek-v4-pro；旧名 deepseek-chat 已停用
+  model: ${AI_MODEL:deepseek-flash}
+  # 思考模式（仅 DeepSeek 生效）：disabled 关闭，客服回复更快；留空则不传该参数（非 DeepSeek 平台请留空）
+  thinking-mode: ${AI_THINKING_MODE:disabled}
   connect-timeout-seconds: 2
   # 需小于前端 axios 10 秒超时，保证失败后还有时间走 FAQ 兑底
   request-timeout-seconds: 6
   max-history: 10
+  # 多轮记忆：只携带最近 N 分钟内的历史消息（<=0 不限制），单条历史最多带入的字数
+  history-window-minutes: 120
+  max-history-chars-per-message: 300
+  # 回复风格：客服场景温度偏低更稳定；单次最大 token
+  temperature: 0.3
+  max-tokens: 300
 alipay:
   # 沙箱网关
   gateway-url: https://openapi-sandbox.dl.alipaydev.com/gateway.do

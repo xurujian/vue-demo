@@ -43,7 +43,8 @@ public class ServiceController {
 
     private static final int LAST_MESSAGE_LIMIT = 200;
 
-    private static final int HISTORY_LIMIT = 10;
+    /** 取最近消息条数上限（交给 AiReplyService 再按配置的时间窗口/条数裁剪） */
+    private static final int HISTORY_LIMIT = 30;
 
     private static final String ROLE_USER = "USER";
 
@@ -238,9 +239,9 @@ public class ServiceController {
                 .list();
         Collections.reverse(history);
 
-        String reply = aiReplyService.generateReply(question, history);
+        String reply = aiReplyService.generateReply(question, history, ticket);
         if (reply == null) {
-            reply = aiReplyService.faqReply(question);
+            reply = aiReplyService.faqReply(question, history);
         }
 
         List<ServiceMessage> created = new ArrayList<>();

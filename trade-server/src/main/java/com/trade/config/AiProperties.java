@@ -25,8 +25,14 @@ public class AiProperties {
     /** API Key，建议通过环境变量 AI_API_KEY 注入，不提交到仓库 */
     private String apiKey;
 
-    /** 模型名称 */
-    private String model = "deepseek-chat";
+    /** 模型名称（DeepSeek 现行模型：deepseek-flash / deepseek-v4-pro） */
+    private String model = "deepseek-flash";
+
+    /**
+     * 思考模式开关，仅对 DeepSeek 系列模型生效：disabled-关闭（客服场景默认，响应更快）、enabled-开启；
+     * 留空则不传该字段，便于切换到其他 OpenAI 兼容平台
+     */
+    private String thinkingMode = "disabled";
 
     /** 连接超时（秒） */
     private int connectTimeoutSeconds = 2;
@@ -36,6 +42,18 @@ public class AiProperties {
 
     /** 携带的历史消息条数（多轮上下文） */
     private int maxHistory = 10;
+
+    /** 历史消息的有效时间窗口（分钟），超过的不带入上下文；<=0 表示不限制 */
+    private int historyWindowMinutes = 120;
+
+    /** 单条历史消息带入上下文的最大字数，超出截断，防止上下文过长 */
+    private int maxHistoryCharsPerMessage = 300;
+
+    /** 采样温度：客服场景偏低，回答更稳定 */
+    private double temperature = 0.3;
+
+    /** 单次回复最大 token 数 */
+    private int maxTokens = 300;
 
     /** 配置了 API Key 且启用时才调用大模型 */
     public boolean isConfigured() {

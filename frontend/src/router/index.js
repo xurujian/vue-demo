@@ -26,6 +26,12 @@ const routes = [
         meta: { title: '商品列表' }
       },
       {
+        path: 'jiping/jiping',
+        name: 'jiping-jiping',
+        component: () => import('@/views/jiping/jiping.vue'),
+        meta: { title: '极品' }
+      },
+      {
         path: 'goods/publish',
         name: 'goods-publish',
         component: () => import('@/views/goods/GoodsPublishView.vue'),

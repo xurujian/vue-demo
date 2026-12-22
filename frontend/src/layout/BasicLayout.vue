@@ -50,6 +50,15 @@ const defaultMenus = [
     ]
   },
   {
+    id: 20,
+    menuName: '超级',
+    path: '/jiping',
+    icon: 'Document',
+    children: [
+      {id: 21, menuName: '超级', path: 'jiping/jiping', icon: 'ShoppingCart', children: []}
+    ]
+  },
+  {
     id: 16,
     menuName: '客服管理',
     path: '/service/manage',
