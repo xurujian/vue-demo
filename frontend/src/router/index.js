@@ -32,6 +32,12 @@ const routes = [
         meta: { title: '抓鬼试炼' }
       },
       {
+        path: 'game/stick-fight',
+        name: 'stick-fight',
+        component: () => import('@/views/game/StickFightView.vue'),
+        meta: { title: '火柴人格斗' }
+      },
+      {
         path: 'goods/publish',
         name: 'goods-publish',
         component: () => import('@/views/goods/GoodsPublishView.vue'),
@@ -101,7 +107,7 @@ const router = createRouter({
 // 交易系统路由（下单/订单/地址）需要交易系统登录态，其余页面需要商品后台登录态
 const TRADE_ROUTE_PREFIX = '/order/'
 // 普通用户（USER）只允许访问下单相关页面和客服咨询页
-const ORDER_ONLY_PATHS = new Set(['/order/create', '/order/list', '/order/address', '/service/consult', '/jiping/jiping'])
+const ORDER_ONLY_PATHS = new Set(['/order/create', '/order/list', '/order/address', '/service/consult', '/jiping/jiping', '/game/stick-fight'])
 
 // 路由守卫：对应系统未登录时跳转登录页，两个系统都已登录访问登录页则回首页
 router.beforeEach((to) => {

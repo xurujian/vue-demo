@@ -55,7 +55,8 @@ const defaultMenus = [
     path: '/jiping',
     icon: 'MagicStick',
     children: [
-      { id: 21, menuName: '抓鬼试炼', path: '/jiping/jiping', icon: 'Aim', children: [] }
+      { id: 21, menuName: '抓鬼试炼', path: '/jiping/jiping', icon: 'Aim', children: [] },
+      { id: 22, menuName: '火柴人格斗', path: '/game/stick-fight', icon: 'Lightning', children: [] }
     ]
   },
   {
