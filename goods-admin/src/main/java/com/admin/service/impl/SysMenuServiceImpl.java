@@ -28,6 +28,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
     private static final String ROLE_USER = "USER";
     private static final long DASHBOARD_MENU_ID = 12L;
     private static final String ORDER_ROOT_PATH = "/order";
+    private static final String GAME_ROOT_PATH = "/jiping";
+    private static final String FIGHT_GAME_ROOT_PATH = "/game";
 
     @Resource
     private SysUserService userService;
@@ -56,10 +58,15 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
                     .filter(menu -> visible.contains(menu.getId()))
                     .collect(Collectors.toList()));
         }
-        // 普通用户：只看下单相关（订单管理及其子菜单）
+        // 普通用户：只看下单相关与休闲游戏菜单
         return buildTree(menus.stream()
                 .filter(menu -> menu.getPath() != null
-                        && (ORDER_ROOT_PATH.equals(menu.getPath()) || menu.getPath().startsWith(ORDER_ROOT_PATH + "/")))
+                        && (ORDER_ROOT_PATH.equals(menu.getPath())
+                        || menu.getPath().startsWith(ORDER_ROOT_PATH + "/")
+                        || GAME_ROOT_PATH.equals(menu.getPath())
+                        || menu.getPath().startsWith(GAME_ROOT_PATH + "/")
+                        || FIGHT_GAME_ROOT_PATH.equals(menu.getPath())
+                        || menu.getPath().startsWith(FIGHT_GAME_ROOT_PATH + "/")))
                 .collect(Collectors.toList()));
     }
 
