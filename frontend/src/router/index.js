@@ -29,7 +29,7 @@ const routes = [
         path: 'jiping/jiping',
         name: 'jiping-jiping',
         component: () => import('@/views/jiping/jiping.vue'),
-        meta: { title: '极品' }
+        meta: { title: '抓鬼试炼' }
       },
       {
         path: 'goods/publish',
@@ -101,7 +101,7 @@ const router = createRouter({
 // 交易系统路由（下单/订单/地址）需要交易系统登录态，其余页面需要商品后台登录态
 const TRADE_ROUTE_PREFIX = '/order/'
 // 普通用户（USER）只允许访问下单相关页面和客服咨询页
-const ORDER_ONLY_PATHS = ['/order/create', '/order/list', '/order/address', '/service/consult']
+const ORDER_ONLY_PATHS = new Set(['/order/create', '/order/list', '/order/address', '/service/consult', '/jiping/jiping'])
 
 // 路由守卫：对应系统未登录时跳转登录页，两个系统都已登录访问登录页则回首页
 router.beforeEach((to) => {
@@ -115,10 +115,11 @@ router.beforeEach((to) => {
     return { path: getRole() === 'USER' ? '/order/create' : '/dashboard' }
   }
   // 普通用户只能看下单相关页面与客服咨询页
-  if (!to.meta.public && getRole() === 'USER' && !ORDER_ONLY_PATHS.includes(to.path)) {
+  if (!to.meta.public && getRole() === 'USER' && !ORDER_ONLY_PATHS.has(to.path)) {
     return { path: '/order/create' }
   }
-  document.title = to.meta.title ? `${to.meta.title} - Admin 后台管理` : 'Admin 后台管理'
+  const pageTitle = typeof to.meta.title === 'string' ? to.meta.title : ''
+  document.title = pageTitle ? `${pageTitle} - Admin 后台管理` : 'Admin 后台管理'
 })
 
 export default router

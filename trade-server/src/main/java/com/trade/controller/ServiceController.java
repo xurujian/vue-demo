@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -47,6 +48,8 @@ public class ServiceController {
     private static final int HISTORY_LIMIT = 30;
 
     private static final String ROLE_USER = "USER";
+    private static final String TICKET_NOT_FOUND = "会话不存在";
+    private static final ZoneId BEIJING_ZONE = ZoneId.of("Asia/Shanghai");
 
     @Resource
     private ServiceTicketService serviceTicketService;
@@ -97,7 +100,8 @@ public class ServiceController {
                 .last("LIMIT 1")
                 .one();
         if (existing != null) {
-            return Result.success(existing);
+            String bindError = bindExistingTicketOrder(existing, dto, userId);
+            return bindError == null ? Result.success(existing) : Result.fail(bindError);
         }
 
         ServiceTicket ticket = new ServiceTicket();
@@ -106,8 +110,8 @@ public class ServiceController {
         ticket.setContent("会话开始");
         ticket.setStatus(0);
         ticket.setNeedHuman(0);
-        ticket.setCreateTime(LocalDateTime.now());
-        ticket.setLastTime(LocalDateTime.now());
+        ticket.setCreateTime(LocalDateTime.now(BEIJING_ZONE));
+        ticket.setLastTime(LocalDateTime.now(BEIJING_ZONE));
         if (dto != null && dto.getOrderId() != null) {
             Order order = orderService.getById(dto.getOrderId());
             if (order == null || !Objects.equals(order.getUserId(), userId)) {
@@ -129,7 +133,7 @@ public class ServiceController {
                                                  @RequestParam(required = false) Long afterId) {
         ServiceTicket ticket = serviceTicketService.getById(ticketId);
         if (ticket == null) {
-            return Result.fail("会话不存在");
+            return Result.fail(TICKET_NOT_FOUND);
         }
         if (!isStaff(currentUser()) && !Objects.equals(ticket.getUserId(), currentUserId())) {
             return Result.fail("无权查看该会话");
@@ -156,7 +160,7 @@ public class ServiceController {
         }
         ServiceTicket ticket = ticketById(dto.getTicketId());
         if (ticket == null) {
-            return Result.fail("会话不存在");
+            return Result.fail(TICKET_NOT_FOUND);
         }
         Long userId = currentUserId();
         if (!Objects.equals(ticket.getUserId(), userId)) {
@@ -171,6 +175,9 @@ public class ServiceController {
             markNeedHuman(ticket);
             created.add(saveMessage(ticket, ServiceMessage.TYPE_SYSTEM, null, "系统",
                     "已为你转接人工客服，请稍候，客服会尽快回复。"));
+        } else if (ticket.getNeedHuman() != null && ticket.getNeedHuman() == 1) {
+            created.add(saveMessage(ticket, ServiceMessage.TYPE_SYSTEM, null, "系统",
+                    "当前会话已转人工，AI 暂停自动回复，请等待人工客服处理。"));
         } else {
             created.addAll(autoReply(ticket, content));
         }
@@ -199,7 +206,7 @@ public class ServiceController {
         }
         ServiceTicket ticket = ticketById(dto.getTicketId());
         if (ticket == null) {
-            return Result.fail("会话不存在");
+            return Result.fail(TICKET_NOT_FOUND);
         }
 
         ServiceMessage message = saveMessage(ticket, ServiceMessage.TYPE_STAFF, currentUserId(), displayName(user), content);
@@ -263,7 +270,7 @@ public class ServiceController {
         message.setSenderId(senderId);
         message.setSenderName(senderName);
         message.setContent(content);
-        message.setCreateTime(LocalDateTime.now());
+        message.setCreateTime(LocalDateTime.now(BEIJING_ZONE));
         serviceMessageService.save(message);
 
         // 同步会话尾消息，供工作台列表展示与排序
@@ -283,6 +290,26 @@ public class ServiceController {
                 .eq(ServiceTicket::getId, ticket.getId())
                 .set(ServiceTicket::getNeedHuman, 1)
                 .update();
+    }
+
+    private String bindExistingTicketOrder(ServiceTicket existing, OpenTicketDTO dto, Long userId) {
+        if (dto == null || dto.getOrderId() == null) {
+            return null;
+        }
+        Order order = orderService.getById(dto.getOrderId());
+        if (order == null || !Objects.equals(order.getUserId(), userId)) {
+            return "关联订单不存在";
+        }
+        if (!Objects.equals(existing.getOrderId(), order.getId())) {
+            existing.setOrderId(order.getId());
+            existing.setOrderNo(order.getOrderNo());
+            serviceTicketService.lambdaUpdate()
+                    .eq(ServiceTicket::getId, existing.getId())
+                    .set(ServiceTicket::getOrderId, order.getId())
+                    .set(ServiceTicket::getOrderNo, order.getOrderNo())
+                    .update();
+        }
+        return null;
     }
 
     private ServiceTicket ticketById(Long ticketId) {

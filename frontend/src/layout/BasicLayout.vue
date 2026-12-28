@@ -51,11 +51,11 @@ const defaultMenus = [
   },
   {
     id: 20,
-    menuName: '超级',
+    menuName: '休闲游戏',
     path: '/jiping',
-    icon: 'Document',
+    icon: 'MagicStick',
     children: [
-      {id: 21, menuName: '超级', path: 'jiping/jiping', icon: 'ShoppingCart', children: []}
+      { id: 21, menuName: '抓鬼试炼', path: '/jiping/jiping', icon: 'Aim', children: [] }
     ]
   },
   {

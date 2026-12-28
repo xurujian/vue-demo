@@ -1,378 +1,496 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import {
-  deleteGoods,
-  fetchGoodsList,
-  updateGoods,
-  updateGoodsStatus
-} from '@/api/goods'
-import GoodsImageUploader from '@/components/GoodsImageUploader.vue'
-import { coverImage, resolveImageUrl, toImageList } from '@/utils/image'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
-const router = useRouter()
+const GAME_SECONDS = 45
+const GRID_SIZE = 9
 
-const loading = ref(false)
-const keyword = ref('')
-const goodsList = ref([])
+const running = ref(false)
+const finished = ref(false)
+const timeLeft = ref(GAME_SECONDS)
+const score = ref(0)
+const caught = ref(0)
+const combo = ref(0)
+const lives = ref(3)
+const activeIndex = ref(-1)
+const ghostType = ref('common')
+const logText = ref('准备好后，点亮第一盏灯笼。')
 
-const editDialogVisible = ref(false)
-const editFormRef = ref()
-const editLoading = ref(false)
-const editForm = reactive({
-  id: null,
-  goodsName: '',
-  description: '',
-  price: 0,
-  stock: 0,
-  images: []
-})
+let tickTimer = null
+let spawnTimer = null
 
-// 商品图片画廊（轮播预览）
-const galleryVisible = ref(false)
-const galleryTitle = ref('')
-const galleryImages = ref([])
-const galleryActiveIndex = ref(0)
-const galleryCarouselRef = ref()
+const bestScore = ref(Number(localStorage.getItem('ghost-game-best') || 0))
+const progress = computed(() => (timeLeft.value / GAME_SECONDS) * 100)
 
-// 与后端保持一致的上限，避免提交超出字段范围的数值
-const MAX_PRICE = 99999999.99
-const MAX_STOCK = 10000000
-
-const editRules = {
-  goodsName: [{ required: true, message: '请输入商品名称', trigger: 'blur' }],
-  price: [
-    { required: true, message: '请输入商品价格', trigger: 'blur' },
-    { type: 'number', min: 0.01, max: MAX_PRICE, message: `价格需在 0.01 ~ ${MAX_PRICE} 元之间`, trigger: 'blur' }
-  ],
-  stock: [
-    { required: true, message: '请输入库存数量', trigger: 'blur' },
-    { type: 'number', min: 0, max: MAX_STOCK, message: `库存需在 0 ~ ${MAX_STOCK} 件之间`, trigger: 'blur' }
-  ]
+const ghostKinds = {
+  common: { name: '夜鬼', symbol: '鬼', points: 10, color: '#75a94f' },
+  rare: { name: '魂将', symbol: '魂', points: 18, color: '#d79b42' },
+  boss: { name: '厉鬼', symbol: '煞', points: 30, color: '#b95f66' }
 }
 
-function formatTime(value) {
-  return value ? String(value).replace('T', ' ').slice(0, 19) : '-'
+function clearTimers() {
+  if (tickTimer) clearInterval(tickTimer)
+  if (spawnTimer) clearInterval(spawnTimer)
+  tickTimer = null
+  spawnTimer = null
 }
 
-async function loadGoods() {
-  loading.value = true
-  try {
-    const res = await fetchGoodsList(keyword.value)
-    goodsList.value = res.data || []
-  } catch {
-    // 错误提示已由请求拦截器统一处理
-  } finally {
-    loading.value = false
+function randomIndex() {
+  let next = Math.floor(Math.random() * GRID_SIZE)
+  if (GRID_SIZE > 1 && next === activeIndex.value) {
+    next = (next + 1) % GRID_SIZE
+  }
+  return next
+}
+
+function chooseGhost() {
+  const roll = Math.random()
+  if (roll > 0.9) return 'boss'
+  if (roll > 0.68) return 'rare'
+  return 'common'
+}
+
+function spawnGhost() {
+  if (!running.value) return
+  activeIndex.value = randomIndex()
+  ghostType.value = chooseGhost()
+  logText.value = `${ghostKinds[ghostType.value].name}现身了，快抓！`
+}
+
+function finishGame() {
+  running.value = false
+  finished.value = true
+  activeIndex.value = -1
+  clearTimers()
+
+  if (score.value > bestScore.value) {
+    bestScore.value = score.value
+    localStorage.setItem('ghost-game-best', String(bestScore.value))
+  }
+  logText.value = score.value >= 300
+    ? '巡夜圆满，妖气已被压制！'
+    : '巡夜结束，继续修行后再来挑战。'
+}
+
+function startGame() {
+  clearTimers()
+  running.value = true
+  finished.value = false
+  timeLeft.value = GAME_SECONDS
+  score.value = 0
+  caught.value = 0
+  combo.value = 0
+  lives.value = 3
+  activeIndex.value = -1
+  logText.value = '巡夜开始，留意棋盘上的鬼影！'
+
+  spawnGhost()
+  spawnTimer = setInterval(spawnGhost, 780)
+  tickTimer = setInterval(() => {
+    timeLeft.value -= 1
+    if (timeLeft.value <= 0) finishGame()
+  }, 1000)
+}
+
+function catchGhost(index) {
+  if (!running.value) return
+
+  if (index === activeIndex.value) {
+    const kind = ghostKinds[ghostType.value]
+    combo.value += 1
+    const comboBonus = Math.min(combo.value - 1, 10)
+    const gained = kind.points + comboBonus * 2
+    score.value += gained
+    caught.value += 1
+    logText.value = `抓到${kind.name}，连击 x${combo.value}，+${gained}`
+    activeIndex.value = -1
+
+    if (caught.value % 5 === 0) {
+      lives.value = Math.min(3, lives.value + 1)
+    }
+  } else {
+    combo.value = 0
+    lives.value -= 1
+    logText.value = '点空了，鬼气反扑，失去 1 点心力！'
+    if (lives.value <= 0) finishGame()
   }
 }
 
-async function handleToggleStatus(row) {
-  const target = row.status === 1 ? 0 : 1
-  const action = target === 1 ? '上架' : '下架'
-  try {
-    await ElMessageBox.confirm(`确定${action}商品【${row.goodsName}】吗？`, '提示', {
-      confirmButtonText: action,
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-  } catch {
-    return
-  }
-
-  try {
-    await updateGoodsStatus({ id: row.id, status: target })
-    ElMessage.success(`${action}成功`)
-    await loadGoods()
-  } catch {
-    // 错误提示已由请求拦截器统一处理
-  }
-}
-
-function openEdit(row) {
-  editForm.id = row.id
-  editForm.goodsName = row.goodsName
-  editForm.description = row.description || ''
-  editForm.price = Number(row.price)
-  editForm.stock = row.stock
-  editForm.images = [...toImageList(row.images)]
-  editDialogVisible.value = true
-}
-
-function openGallery(row) {
-  galleryTitle.value = row.goodsName
-  galleryImages.value = toImageList(row.images)
-  galleryActiveIndex.value = 0
-  galleryVisible.value = true
-}
-
-function handleGalleryChange(index) {
-  galleryActiveIndex.value = index
-}
-
-async function handleEdit() {
-  const valid = await editFormRef.value.validate().catch(() => false)
-  if (!valid) {
-    return
-  }
-
-  editLoading.value = true
-  try {
-    await updateGoods({ ...editForm })
-    ElMessage.success('商品修改成功')
-    editDialogVisible.value = false
-    await loadGoods()
-  } catch {
-    // 错误提示已由请求拦截器统一处理
-  } finally {
-    editLoading.value = false
-  }
-}
-
-async function handleDelete(row) {
-  try {
-    await ElMessageBox.confirm(`确定删除商品【${row.goodsName}】吗？删除后不可恢复。`, '提示', {
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-  } catch {
-    return
-  }
-
-  try {
-    await deleteGoods(row.id)
-    ElMessage.success('删除成功')
-    await loadGoods()
-  } catch {
-    // 错误提示已由请求拦截器统一处理
-  }
-}
-
-onMounted(loadGoods)
+onBeforeUnmount(clearTimers)
 </script>
 
 <template>
-  <div class="goods-list">
-    <el-card shadow="never">
-      <template #header>
-        <div class="card-header">
-          <span>商品列表</span>
-          <div class="header-actions">
-            <el-input
-              v-model="keyword"
-              placeholder="按商品名称搜索"
-              clearable
-              class="search-input"
-              @keyup.enter="loadGoods"
-              @clear="loadGoods"
-            />
-            <el-button @click="loadGoods">查询</el-button>
-            <el-button type="primary" @click="router.push('/goods/publish')">上架商品</el-button>
+  <div class="ghost-game">
+    <section class="game-header">
+      <div>
+        <p class="eyebrow">长安夜巡</p>
+        <h1>抓鬼试炼</h1>
+      </div>
+      <el-button type="primary" :disabled="running" @click="startGame">
+        {{ finished ? '再次巡夜' : running ? '巡夜中' : '开始巡夜' }}
+      </el-button>
+    </section>
+
+    <section class="game-layout">
+      <div class="battlefield">
+        <el-progress
+          :percentage="progress"
+          :stroke-width="8"
+          :show-text="false"
+          :color="timeLeft > 10 ? '#bf8a43' : '#b95f66'"
+        />
+
+        <div class="ghost-grid">
+          <button
+            v-for="index in GRID_SIZE"
+            :key="index - 1"
+            class="ghost-cell"
+            :class="{ active: running && activeIndex === index - 1 }"
+            :disabled="!running"
+            aria-label="巡夜地点"
+            @click="catchGhost(index - 1)"
+          >
+            <span v-if="running && activeIndex === index - 1" class="ghost">
+              <span class="ghost-shadow"></span>
+              <span
+                class="ghost-mark"
+                :style="{ backgroundColor: ghostKinds[ghostType].color }"
+              >{{ ghostKinds[ghostType].symbol }}</span>
+            </span>
+            <span v-else class="lantern">灯</span>
+          </button>
+        </div>
+
+        <div class="battle-log">
+          <span class="log-dot" :class="{ live: running }"></span>
+          {{ logText }}
+        </div>
+      </div>
+
+      <aside class="game-panel">
+        <div class="stat-grid">
+          <div class="stat">
+            <span>剩余时间</span>
+            <strong>{{ timeLeft }}s</strong>
+          </div>
+          <div class="stat">
+            <span>累计积分</span>
+            <strong>{{ score }}</strong>
+          </div>
+          <div class="stat">
+            <span>连击</span>
+            <strong>x{{ combo }}</strong>
+          </div>
+          <div class="stat">
+            <span>最高积分</span>
+            <strong>{{ bestScore }}</strong>
           </div>
         </div>
-      </template>
 
-      <el-table v-loading="loading" :data="goodsList" border stripe>
-        <el-table-column prop="id" label="ID" width="60" />
-        <el-table-column label="图片" width="90">
-          <template #default="{ row }">
-            <div class="thumb-cell" @click="openGallery(row)">
-              <img
-                v-if="coverImage(row.images)"
-                :src="resolveImageUrl(coverImage(row.images))"
-                class="goods-thumb"
-                alt="商品图片"
-              />
-              <div v-else class="goods-thumb thumb-empty">暂无</div>
-              <span v-if="toImageList(row.images).length > 1" class="thumb-count">
-                {{ toImageList(row.images).length }}张
-              </span>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="goodsName" label="商品名称" min-width="150" />
-        <el-table-column label="商品描述" min-width="180" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.description || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="价格" width="110">
-          <template #default="{ row }">￥{{ Number(row.price).toFixed(2) }}</template>
-        </el-table-column>
-        <el-table-column prop="stock" label="库存" width="80" />
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'">
-              {{ row.status === 1 ? '已上架' : '已下架' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="创建时间" width="165">
-          <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              :type="row.status === 1 ? 'warning' : 'success'"
-              link
-              @click="handleToggleStatus(row)"
-            >
-              {{ row.status === 1 ? '下架' : '上架' }}
-            </el-button>
-            <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
-            <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
-          </template>
-        </el-table-column>
-        <template #empty>
-          <el-empty description="暂无商品，点击右上角「上架商品」新增" :image-size="80" />
-        </template>
-      </el-table>
-    </el-card>
+        <div class="life-row">
+          <span>心力</span>
+          <div>
+            <span v-for="heart in 3" :key="heart" class="heart" :class="{ empty: heart > lives }">●</span>
+          </div>
+        </div>
 
-    <el-dialog v-model="editDialogVisible" title="编辑商品" width="620px">
-      <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-width="90px" @submit.prevent>
-        <el-form-item label="商品名称" prop="goodsName">
-          <el-input v-model="editForm.goodsName" maxlength="100" show-word-limit />
-        </el-form-item>
-        <el-form-item label="商品描述" prop="description">
-          <el-input
-            v-model="editForm.description"
-            type="textarea"
-            :rows="4"
-            placeholder="请输入商品描述（选填），支持换行，最多 1000 字"
-            maxlength="1000"
-            show-word-limit
-          />
-        </el-form-item>
-        <el-form-item label="价格" prop="price">
-          <el-input-number v-model="editForm.price" :min="0.01" :max="MAX_PRICE" :precision="2" :step="1" controls-position="right" />
-        </el-form-item>
-        <el-form-item label="库存" prop="stock">
-          <el-input-number v-model="editForm.stock" :min="0" :max="MAX_STOCK" :step="1" controls-position="right" />
-        </el-form-item>
-        <el-form-item label="商品图片" prop="images">
-          <GoodsImageUploader v-model="editForm.images" :limit="9" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="editDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="editLoading" @click="handleEdit">保存</el-button>
-      </template>
-    </el-dialog>
+        <div class="rank-list">
+          <div class="rank-title">鬼物图鉴</div>
+          <div v-for="item in ghostKinds" :key="item.name" class="rank-item">
+            <span class="rank-mark" :style="{ backgroundColor: item.color }">{{ item.symbol }}</span>
+            <span>{{ item.name }}</span>
+            <strong>+{{ item.points }}</strong>
+          </div>
+        </div>
 
-    <el-dialog v-model="galleryVisible" :title="`商品图片 - ${galleryTitle}`" width="600px">
-      <el-carousel
-        v-if="galleryImages.length"
-        ref="galleryCarouselRef"
-        height="360px"
-        :autoplay="galleryImages.length > 1"
-        :interval="3000"
-        indicator-position="outside"
-        arrow="always"
-        @change="handleGalleryChange"
-      >
-        <el-carousel-item v-for="(url, index) in galleryImages" :key="`${index}-${url}`">
-          <img :src="resolveImageUrl(url)" class="gallery-image" alt="商品图片" />
-        </el-carousel-item>
-      </el-carousel>
-      <el-empty v-else description="该商品暂无图片" :image-size="80" />
-
-      <div v-if="galleryImages.length > 1" class="gallery-thumbs">
-        <img
-          v-for="(url, index) in galleryImages"
-          :key="`thumb-${index}`"
-          :src="resolveImageUrl(url)"
-          class="gallery-thumb"
-          :class="{ active: index === galleryActiveIndex }"
-          alt="商品缩略图"
-          @click="galleryCarouselRef?.setActiveItem(index)"
-        />
-      </div>
-    </el-dialog>
+        <div v-if="finished" class="finish-result">
+          <span>本次抓鬼</span>
+          <strong>{{ caught }} 只</strong>
+        </div>
+      </aside>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.card-header {
+.ghost-game {
+  min-height: calc(100vh - 124px);
+  padding: 20px;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(191, 138, 67, 0.12), transparent 22%),
+    linear-gradient(145deg, #17231f 0%, #26372f 58%, #151c19 100%);
+  border-radius: 8px;
+  color: #e8e2d4;
+}
+
+.game-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  max-width: 980px;
+  margin: 0 auto 18px;
 }
 
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.eyebrow {
+  margin: 0 0 4px;
+  color: #b9c6a7;
+  font-size: 12px;
+  letter-spacing: 2px;
 }
 
-.search-input {
-  width: 180px;
+.game-header h1 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 32px;
+  letter-spacing: 4px;
 }
 
-.thumb-cell {
+.game-layout {
+  display: grid;
+  grid-template-columns: minmax(420px, 700px) 260px;
+  gap: 18px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.battlefield,
+.game-panel {
+  border: 1px solid rgba(220, 200, 157, 0.18);
+  background: rgba(13, 24, 20, 0.72);
+  box-shadow: 0 18px 50px rgba(7, 11, 9, 0.25);
+}
+
+.battlefield {
+  padding: 18px;
+  border-radius: 6px;
+}
+
+.ghost-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 16px auto 12px;
+  max-width: 560px;
+}
+
+.ghost-cell {
   position: relative;
-  width: 56px;
-  height: 56px;
-  cursor: zoom-in;
+  aspect-ratio: 1.25;
+  border: 1px solid rgba(220, 200, 157, 0.2);
+  border-radius: 6px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.025)),
+    repeating-linear-gradient(90deg, #2a382f 0 30px, #25342b 30px 60px);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.12s, border-color 0.12s, background-color 0.12s;
 }
 
-.goods-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 4px;
-  display: block;
+.ghost-cell:not(:disabled):hover {
+  border-color: rgba(224, 187, 118, 0.65);
+  transform: translateY(-2px);
 }
 
-.thumb-empty {
+.ghost-cell.active {
+  border-color: #d4ad65;
+  background: radial-gradient(circle, rgba(183, 143, 74, 0.28), transparent 68%), #26372f;
+}
+
+.lantern {
+  display: inline-grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 2px solid #a17a45;
+  border-radius: 50%;
+  color: #f0d59a;
+  background: #3f493d;
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 20px;
+  box-shadow: 0 0 18px rgba(191, 138, 67, 0.12);
+}
+
+.ghost {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+}
+
+.ghost-shadow {
+  position: absolute;
+  bottom: 2px;
+  width: 58px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.ghost-mark {
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50% 50% 42% 42%;
+  color: #fff;
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 25px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+.battle-log {
+  min-height: 44px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  color: #c0c4cc;
-  background-color: #f5f7fa;
-  border: 1px dashed #dcdfe6;
+  gap: 9px;
+  padding: 10px 12px;
+  border-top: 1px solid rgba(220, 200, 157, 0.12);
+  color: #c9c5b7;
+  font-size: 13px;
 }
 
-.thumb-count {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  padding: 0 4px;
-  font-size: 12px;
-  line-height: 16px;
-  color: #ffffff;
-  background-color: rgba(0, 0, 0, 0.55);
-  border-radius: 4px;
+.log-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #6f796f;
 }
 
-.gallery-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background-color: #f5f7fa;
+.log-dot.live {
+  background: #d1a55d;
+  box-shadow: 0 0 10px #d1a55d;
 }
 
-.gallery-thumbs {
+.game-panel {
+  padding: 14px;
+  border-radius: 6px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid rgba(220, 200, 157, 0.12);
+}
+
+.stat {
+  min-height: 72px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px;
+  border-right: 1px solid rgba(220, 200, 157, 0.12);
+  border-bottom: 1px solid rgba(220, 200, 157, 0.12);
+}
+
+.stat:nth-child(2n) { border-right: 0; }
+.stat:nth-child(n + 3) { border-bottom: 0; }
+
+.stat span {
+  color: #939d91;
+  font-size: 12px;
+}
+
+.stat strong {
+  color: #e4c98c;
+  font-size: 20px;
+}
+
+.life-row {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(220, 200, 157, 0.12);
+  color: #aeb8a8;
+  font-size: 13px;
+}
+
+.heart {
+  margin-left: 6px;
+  color: #b95f66;
+  font-size: 14px;
+}
+
+.heart.empty {
+  color: #526057;
+}
+
+.rank-list {
+  padding-top: 14px;
+}
+
+.rank-title {
+  margin-bottom: 8px;
+  color: #aeb8a8;
+  font-size: 13px;
+}
+
+.rank-item {
+  height: 44px;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
   gap: 8px;
-  margin-top: 12px;
+  border-top: 1px solid rgba(220, 200, 157, 0.08);
+  font-size: 13px;
 }
 
-.gallery-thumb {
-  width: 60px;
-  height: 60px;
-  object-fit: cover;
-  border-radius: 4px;
-  border: 2px solid transparent;
-  cursor: pointer;
-  transition: border-color 0.2s;
+.rank-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
 }
 
-.gallery-thumb.active {
-  border-color: #409eff;
+.rank-item strong {
+  color: #cbaa68;
+}
+
+.finish-result {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(220, 200, 157, 0.12);
+  color: #aeb8a8;
+  font-size: 13px;
+}
+
+.finish-result strong {
+  color: #e4c98c;
+  font-size: 18px;
+}
+
+@media (max-width: 900px) {
+  .ghost-game { padding: 12px; }
+  .game-layout { grid-template-columns: 1fr; }
+  .game-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .life-row { border-bottom: 0; }
+  .rank-list { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-mark,
+  .ghost-cell,
+  .log-dot.live {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .game-header h1 { font-size: 25px; }
+  .ghost-grid { gap: 6px; }
+  .ghost-cell { aspect-ratio: 1; }
+  .lantern { width: 42px; height: 42px; }
+  .ghost { width: 58px; height: 58px; }
+  .ghost-mark { width: 48px; height: 48px; }
+  .game-panel { grid-template-columns: 1fr; }
 }
 </style>

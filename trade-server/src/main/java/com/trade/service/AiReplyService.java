@@ -16,6 +16,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,6 +38,7 @@ import java.util.regex.Pattern;
 public class AiReplyService {
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final ZoneId BEIJING_ZONE = ZoneId.of("Asia/Shanghai");
 
     /** 订单号规则：ORD + yyyyMMddHHmmss + 3 位随机数 */
     private static final Pattern ORDER_NO_PATTERN = Pattern.compile("ORD\\d{17}");
@@ -145,6 +147,9 @@ public class AiReplyService {
             String reply = content.asText("").trim();
             return reply.isEmpty() ? null : reply;
         } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             log.warn("AI 客服调用失败，降级本地 FAQ：{}", e.getMessage());
             return null;
         }
@@ -156,7 +161,7 @@ public class AiReplyService {
     private String buildSystemPrompt(String question, List<ServiceMessage> history, ServiceTicket ticket) {
         StringBuilder prompt = new StringBuilder(BASE_PROMPT);
         prompt.append("\n【当前会话线索】\n");
-        prompt.append("- 当前时间：").append(LocalDateTime.now().format(TIME_FORMAT)).append("（北京时间）\n");
+        prompt.append("- 当前时间：").append(LocalDateTime.now(BEIJING_ZONE).format(TIME_FORMAT)).append("（北京时间）\n");
         if (ticket != null) {
             if (ticket.getOrderNo() != null && !ticket.getOrderNo().isBlank()) {
                 prompt.append("- 用户是从订单 ").append(ticket.getOrderNo()).append(" 进入本次咨询的，问题大概率与该订单相关。\n");
@@ -188,7 +193,7 @@ public class AiReplyService {
      */
     private List<Map<String, Object>> buildContextMessages(String question, List<ServiceMessage> history) {
         LocalDateTime cutoff = aiProperties.getHistoryWindowMinutes() > 0
-                ? LocalDateTime.now().minusMinutes(aiProperties.getHistoryWindowMinutes())
+                ? LocalDateTime.now(BEIJING_ZONE).minusMinutes(aiProperties.getHistoryWindowMinutes())
                 : null;
         int maxPerMessage = Math.max(50, aiProperties.getMaxHistoryCharsPerMessage());
 
@@ -330,8 +335,12 @@ public class AiReplyService {
         if (question == null) {
             return false;
         }
+        String text = question.trim().toLowerCase(Locale.ROOT);
+        if (text.isEmpty()) {
+            return false;
+        }
         for (String keyword : TRANSFER_KEYWORDS) {
-            if (question.contains(keyword)) {
+            if (text.contains(keyword)) {
                 return true;
             }
         }
