@@ -6,6 +6,7 @@ import { fetchOnSaleGoods } from '@/api/goods'
 import { createOrder } from '@/api/order'
 import { fetchAddressList } from '@/api/address'
 import { resolveImageUrl, toImageList } from '@/utils/image'
+import { addToCart, clearCart } from '@/utils/cart'
 
 const router = useRouter()
 
@@ -84,6 +85,15 @@ function handleSelectionChange(rows) {
   selectedGoods.value = rows
 }
 
+function handleAddToCart(goods) {
+  if (goods.stock <= 0) {
+    ElMessage.warning('该商品已售罄')
+    return
+  }
+  addToCart(goods, submitQuantity(goods))
+  ElMessage.success(`已加入购物车：${goods.goodsName}`)
+}
+
 // 取消全部勾选并恢复默认数量
 function clearSelection() {
   tableRef.value?.clearSelection()
@@ -121,6 +131,7 @@ async function handleSubmit() {
   submitting.value = true
   try {
     const res = await createOrder({ items, addressId: address.id })
+    clearCart()
     ElNotification.success({
       title: '下单成功',
       message: `订单号：${res.data.orderNo}，订单金额：￥${Number(res.data.totalAmount).toFixed(2)}`,
@@ -210,6 +221,17 @@ onMounted(() => {
               {{ isOverStock(row) ? `库存数量不足，仅剩 ${row.stock} 件` : `库存上限 ${row.stock} 件` }}
             </div>
             <div v-else class="quantity-tip">已售罄</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="购物车" width="110" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              type="primary"
+              size="small"
+              plain
+              :disabled="row.stock <= 0"
+              @click="handleAddToCart(row)"
+            >加入购物车</el-button>
           </template>
         </el-table-column>
         <el-table-column label="小计" width="120">

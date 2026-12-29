@@ -1,11 +1,14 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as Icons from '@element-plus/icons-vue'
 import { fetchMenuTree } from '@/api/menu'
 import { useUserStore } from '@/store/user'
 import ServiceChatDialog from '@/components/ServiceChatDialog.vue'
+import { fetchAddressList } from '@/api/address'
+import { createOrder } from '@/api/order'
+import { clearCart, loadCart, saveCart } from '@/utils/cart'
 
 const route = useRoute()
 const router = useRouter()
@@ -83,6 +86,92 @@ const defaultMenus = [
 
 const menus = ref([])
 const serviceVisible = ref(false)
+const cartVisible = ref(false)
+const cartItems = ref(loadCart())
+const cartAddressList = ref([])
+const cartAddressId = ref(null)
+const cartSubmitting = ref(false)
+
+const cartCount = computed(() => cartItems.value.reduce((sum, item) => sum + Number(item.quantity || 0), 0))
+const cartAmount = computed(() => cartItems.value.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0), 0))
+
+function refreshCart() {
+  cartItems.value = loadCart()
+}
+
+function updateCartQuantity(item, quantity) {
+  item.quantity = Math.max(1, Math.min(Number(item.stock) || 1, Number(quantity) || 1))
+  saveCart(cartItems.value)
+}
+
+function removeCartItem(goodsId) {
+  cartItems.value = cartItems.value.filter((item) => item.goodsId !== goodsId)
+  saveCart(cartItems.value)
+}
+
+async function clearCartItems() {
+  if (!cartItems.value.length) return
+  try {
+    await ElMessageBox.confirm('确定清空购物车吗？', '提示', {
+      confirmButtonText: '清空',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  clearCart()
+  cartItems.value = []
+  ElMessage.success('购物车已清空')
+}
+
+async function openCart() {
+  refreshCart()
+  cartVisible.value = true
+  try {
+    const res = await fetchAddressList()
+    cartAddressList.value = res.data || []
+    const defaultAddress = cartAddressList.value.find((item) => item.isDefault === 1)
+    const target = defaultAddress || cartAddressList.value[0]
+    if (!cartAddressList.value.some((item) => item.id === cartAddressId.value)) {
+      cartAddressId.value = target?.id || null
+    }
+  } catch {
+    cartAddressList.value = []
+  }
+}
+
+async function submitCart() {
+  if (!cartItems.value.length) {
+    ElMessage.warning('购物车为空')
+    return
+  }
+  if (!cartAddressId.value) {
+    ElMessage.warning('请先选择收货地址')
+    return
+  }
+
+  const invalid = cartItems.value.find((item) => item.quantity > item.stock)
+  if (invalid) {
+    ElMessage.warning(`【${invalid.goodsName}】库存不足，请调整数量`)
+    return
+  }
+
+  cartSubmitting.value = true
+  try {
+    await createOrder({
+      items: cartItems.value.map((item) => ({ goodsId: item.goodsId, quantity: item.quantity })),
+      addressId: cartAddressId.value
+    })
+    clearCart()
+    cartItems.value = []
+    cartVisible.value = false
+    ElMessage.success('下单成功，购物车已清空')
+    router.push('/order/list')
+  } finally {
+    cartSubmitting.value = false
+  }
+}
 
 const pageTitle = computed(() => route.meta.title || '')
 
@@ -105,6 +194,7 @@ function iconOf(name) {
 }
 
 onMounted(async () => {
+  window.addEventListener('xvexi-cart-change', refreshCart)
   // 只有超级管理员有完整菜单兜底；其余角色始终不含商品管理/系统管理
   const fallbackMenus = userStore.isRoot ? defaultMenus : orderOnlyMenus
   try {
@@ -114,6 +204,10 @@ onMounted(async () => {
     // 菜单接口异常时使用兜底菜单，保证导航可用
     menus.value = fallbackMenus
   }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('xvexi-cart-change', refreshCart)
 })
 
 async function handleLogout() {
@@ -173,6 +267,12 @@ async function handleLogout() {
           </el-breadcrumb>
         </div>
         <div class="header-right">
+          <el-badge v-if="userStore.isOrderOnly" :value="cartCount" :hidden="cartCount === 0" class="cart-badge">
+            <el-button type="warning" plain @click="openCart">
+              <el-icon><component :is="iconOf('ShoppingCart')" /></el-icon>
+              购物车
+            </el-button>
+          </el-badge>
           <el-tag effect="plain">用户：{{ userStore.displayName }}</el-tag>
           <el-button type="danger" plain @click="handleLogout">退出登录</el-button>
         </div>
@@ -189,6 +289,53 @@ async function handleLogout() {
       <span>在线客服</span>
     </el-button>
     <ServiceChatDialog v-model="serviceVisible" />
+
+    <el-drawer
+      v-model="cartVisible"
+      title="购物车"
+      size="430px"
+      :with-header="true"
+    >
+      <div v-if="cartItems.length" class="cart-drawer">
+        <div v-for="item in cartItems" :key="item.goodsId" class="cart-row">
+          <div class="cart-info">
+            <strong>{{ item.goodsName }}</strong>
+            <span>￥{{ Number(item.price).toFixed(2) }}</span>
+          </div>
+          <el-input-number
+            :model-value="item.quantity"
+            :min="1"
+            :max="item.stock"
+            size="small"
+            controls-position="right"
+            @change="(quantity) => updateCartQuantity(item, quantity)"
+          />
+          <el-button link type="danger" @click="removeCartItem(item.goodsId)">删除</el-button>
+        </div>
+
+        <div class="cart-address">
+          <span>收货地址</span>
+          <el-select v-model="cartAddressId" placeholder="请选择收货地址" style="width: 100%">
+            <el-option
+              v-for="address in cartAddressList"
+              :key="address.id"
+              :value="address.id"
+              :label="`${address.receiverName} ${address.receiverPhone} ${address.receiverAddress}`"
+            />
+          </el-select>
+        </div>
+
+        <div class="cart-summary">
+          <div>共 <b>{{ cartCount }}</b> 件</div>
+          <div>合计 <strong>￥{{ cartAmount.toFixed(2) }}</strong></div>
+        </div>
+        <div class="cart-actions">
+          <el-button @click="clearCartItems">清空购物车</el-button>
+          <el-button type="primary" :loading="cartSubmitting" @click="submitCart">统一下单</el-button>
+        </div>
+      </div>
+      <el-empty v-else description="购物车为空" :image-size="80" />
+    </el-drawer>
   </el-container>
 </template>
 
@@ -241,6 +388,18 @@ async function handleLogout() {
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
   z-index: 10;
 }
+
+.cart-badge { margin-right: 2px; }
+.cart-drawer { display: flex; flex-direction: column; min-height: 100%; }
+.cart-row { display: grid; grid-template-columns: 1fr 110px 48px; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid #ebeef5; }
+.cart-info { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.cart-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cart-info span { color: #f56c6c; }
+.cart-address { display: grid; gap: 8px; margin-top: 16px; }
+.cart-address > span { font-size: 14px; color: #606266; }
+.cart-summary { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding: 18px 0 12px; color: #606266; }
+.cart-summary strong { color: #f56c6c; font-size: 20px; }
+.cart-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 .header-right {
   display: flex;
