@@ -2,9 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const difficulties = {
-  easy: { name: '初级', rows: 9, columns: 9, mines: 10 },
-  medium: { name: '中级', rows: 16, columns: 16, mines: 40 },
-  hard: { name: '高级', rows: 16, columns: 30, mines: 99 }
+  easy: { name: '初级', rows: 12, columns: 12, mines: 18 },
+  medium: { name: '中级', rows: 16, columns: 20, mines: 60 },
+  hard: { name: '高级', rows: 20, columns: 30, mines: 120 }
 }
 
 const difficulty = ref('easy')
@@ -278,7 +278,7 @@ onBeforeUnmount(stopTimer)
 .face-button { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #707b78; border-radius: 50%; background: #2c3534; color: #d9c57f; font-weight: 700; cursor: pointer; }
 .face-button.won { border-color: #93b876; color: #b5d094; }
 .face-button.lost { border-color: #c96b62; color: #e08b82; }
-.mine-grid { width: max-content; margin: 0 auto; display: grid; gap: 2px; padding: 8px; border: 1px solid rgba(210, 182, 111, 0.10); background: #1a2221; }
+.mine-grid { width: max-content; max-width: none; margin: 0 auto; display: grid; gap: 2px; padding: 8px; border: 1px solid rgba(210, 182, 111, 0.10); background: #1a2221; }
 .mine-cell { width: 28px; height: 28px; padding: 0; border: 1px solid #56615d; border-radius: 2px; background: #303936; color: #e8e7dd; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: inset 1px 1px rgba(255, 255, 255, 0.05); }
 .mine-cell.revealed { border-color: #252d2b; background: #222927; box-shadow: none; cursor: default; }
 .mine-cell.flagged { color: #d8bc72; background: #3a4034; }
@@ -310,6 +310,7 @@ onBeforeUnmount(stopTimer)
   .mine-layout { grid-template-columns: 1fr; }
   .mine-board-panel { max-width: 100%; }
   .mine-panel { width: 100%; }
+  .mine-grid.difficulty-medium,
   .mine-grid.difficulty-hard { margin-left: 0; margin-right: 0; }
 }
 @media (max-width: 520px) {
