@@ -41,6 +41,11 @@ function cloneState(state) {
   return state.map((row) => row.map((item) => item ? { ...item } : null))
 }
 
+const turnName = computed(() => turn.value === 'red' ? '红方' : '黑方')
+const pvpTurnHint = computed(() => mode.value === 'pvp'
+  ? `轮到${turnName.value}操作，请点击己方棋子`
+  : statusText.value)
+
 function resetGame() {
   board.value = initialBoard()
   selected.value = null
@@ -372,9 +377,9 @@ const boardCells = computed(() => board.value.flatMap((row, rowIndex) => row.map
 
     <main class="xiangqi-layout">
       <section class="board-panel">
-        <div class="player-bar top">
+        <div class="player-bar top" :class="{ active: turn === 'black' }">
           <div class="avatar black">黑</div>
-          <div><span>{{ mode === 'ai' ? '电脑' : '黑方玩家' }}</span><small>{{ turn === 'black' ? '正在走棋' : '等待中' }}</small></div>
+          <div><span>{{ mode === 'ai' ? '电脑' : '黑方玩家' }}</span><small>{{ turn === 'black' ? (mode === 'pvp' ? '轮到黑方操作' : '正在走棋') : '等待中' }}</small></div>
         </div>
 
         <div class="xiangqi-board">
@@ -394,14 +399,14 @@ const boardCells = computed(() => board.value.flatMap((row, rowIndex) => row.map
           </button>
         </div>
 
-        <div class="player-bar bottom">
+        <div class="player-bar bottom" :class="{ active: turn === 'red' }">
           <div class="avatar red">红</div>
-          <div><span>{{ mode === 'ai' ? '玩家' : '红方玩家' }}</span><small>{{ turn === 'red' ? '轮到走棋' : '等待中' }}</small></div>
+          <div><span>{{ mode === 'ai' ? '玩家' : '红方玩家' }}</span><small>{{ turn === 'red' ? (mode === 'pvp' ? '轮到红方操作' : '轮到走棋') : '等待中' }}</small></div>
         </div>
       </section>
 
       <aside class="xiangqi-panel">
-        <div class="status-card"><span>对局状态</span><strong>{{ statusText }}</strong></div>
+        <div class="status-card"><span>对局状态</span><strong>{{ pvpTurnHint }}</strong></div>
 
         <div class="panel-title">对战模式</div>
         <div class="mode-grid">
@@ -423,7 +428,7 @@ const boardCells = computed(() => board.value.flatMap((row, rowIndex) => row.map
 
         <button class="undo-button" :disabled="!history.length || thinking" @click="undoMove">悔棋</button>
 
-        <div class="rule-tip"><b>规则提示</b><p>红方在下方先行。电脑执黑，点击己方棋子后再点击目标格。</p></div>
+        <div class="rule-tip"><b>规则提示</b><p>{{ mode === 'pvp' ? '红方和黑方轮流在同一棋盘操作己方棋子，先吃掉对方帅/将获胜。' : '红方在下方先行。电脑执黑，点击己方棋子后再点击目标格。' }}</p></div>
       </aside>
     </main>
   </div>
@@ -441,6 +446,8 @@ const boardCells = computed(() => board.value.flatMap((row, rowIndex) => row.map
 .xiangqi-panel { padding:14px; }
 .player-bar { height:48px; display:flex; align-items:center; gap:8px; }
 .player-bar.top { border-bottom:1px solid rgba(210,182,111,.10); }
+.player-bar.active { background: rgba(210,182,111,.08); }
+.player-bar.active .avatar { box-shadow: 0 0 12px rgba(210,182,111,.38); }
 .player-bar.bottom { border-top:1px solid rgba(210,182,111,.10); }
 .player-bar div:last-child { display:flex; flex-direction:column; gap:3px; }
 .player-bar span { font-size:13px; }
