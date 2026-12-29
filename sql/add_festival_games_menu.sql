@@ -5,22 +5,24 @@ USE admin_shop;
 -- 20：休闲游戏目录
 -- 21：抓鬼试炼
 -- 22：火柴人格斗
+-- 23：贪吃蛇
 REPLACE INTO `sys_menu`
-  (`id`, `parent_id`, `menu_name`, `path`, `component`, `perms`, `type`, `icon`, `sort`, `status`)
+(`id`, `parent_id`, `menu_name`, `path`, `component`, `perms`, `type`, `icon`, `sort`, `status`)
 VALUES
-  (20, 0, '休闲游戏', '/jiping', NULL, NULL, 1, 'MagicStick', 6, 1),
-  (21, 20, '抓鬼试炼', '/jiping/jiping', 'jiping/jiping', NULL, 2, 'Aim', 1, 1),
-  (22, 20, '火柴人格斗', '/game/stick-fight', 'game/StickFightView', NULL, 2, 'Lightning', 2, 1);
+    (20, 0, '休闲游戏', '/jiping', NULL, NULL, 1, 'MagicStick', 6, 1),
+    (21, 20, '抓鬼试炼', '/jiping/jiping', 'jiping/jiping', NULL, 2, 'Aim', 1, 1),
+    (22, 20, '火柴人格斗', '/game/stick-fight', 'game/StickFightView', NULL, 2, 'Lightning', 2, 1),
+    (23, 20, '贪吃蛇', '/game/snake', 'game/SnakeView', NULL, 2, 'ForkSpoon', 3, 1);
 
 -- 后台用户直接授权抓鬼和火柴人，父目录会由后端自动补齐
 INSERT IGNORE INTO `sys_user_menu` (`user_id`, `menu_id`)
 SELECT u.`id`, m.`id`
 FROM `sys_user` u
-JOIN `sys_menu` m ON m.`id` IN (21, 22)
+         JOIN `sys_menu` m ON m.`id` IN (21, 22, 23)
 WHERE u.`role` = 'ADMIN';
 
 -- 普通用户不需要 sys_user_menu，后端会按游戏白名单展示休闲游戏目录
 SELECT `id`, `menu_name`, `path`, `status`
 FROM `sys_menu`
-WHERE `id` IN (20, 21, 22)
+WHERE `id` IN (20, 21, 22, 23)
 ORDER BY `id`;

@@ -14,6 +14,7 @@ const energy = ref(100)
 const skillOneCooldown = ref(0)
 const skillTwoCooldown = ref(0)
 const blockActive = ref(false)
+const weaponName = ref('疾风短剑')
 
 let canvas = null
 let context = null
@@ -26,6 +27,10 @@ const player = { x: 170, y: 0, vx: 0, vy: 0, facing: 1, attacking: 0, attackType
 const enemy = { x: 630, y: 0, vx: 0, vy: 0, facing: -1, attacking: 0, attackType: '', hurt: 0, blocking: false, dash: 0 }
 const keys = new Set()
 const particles = []
+const effects = []
+const trails = []
+const shockwaves = []
+let sceneTime = 0
 
 const healthLabel = computed(() => `${Math.ceil(playerHealth.value)} : ${Math.ceil(enemyHealth.value)}`)
 const skillOneReady = computed(() => skillOneCooldown.value <= 0)
@@ -60,6 +65,11 @@ function resetRound() {
   player.attackType = enemy.attackType = ''
   player.blocking = enemy.blocking = false
   player.comboStep = 0
+  particles.length = 0
+  effects.length = 0
+  trails.length = 0
+  shockwaves.length = 0
+  weaponName.value = '疾风短剑'
   roundText.value = '决斗开始！'
 }
 
@@ -93,6 +103,7 @@ function lightAttack() {
   player.comboStep = player.comboStep >= 3 ? 1 : player.comboStep + 1
   player.attacking = player.comboStep === 3 ? 18 : 12
   player.attackType = `light${player.comboStep}`
+  weaponName.value = player.comboStep === 3 ? '焰纹长剑' : '疾风短剑'
   const reach = player.comboStep === 3 ? 88 : 62
   hitEnemy(player, reach, 5 + player.comboStep * 2, 3)
 }
@@ -101,6 +112,7 @@ function heavyAttack() {
   if (!started.value || player.attacking > 0 || player.hurt > 0) return
   player.attacking = 30
   player.attackType = 'heavy'
+  weaponName.value = '玄铁重刃'
   hitEnemy(player, 92, 14, 6)
   skillOneCooldown.value = Math.max(skillOneCooldown.value, 8)
 }
@@ -118,6 +130,9 @@ function riftSkill() {
   player.attackType = 'rift'
   skillOneCooldown.value = 8
   hitEnemy(player, 118, 18, 7)
+  weaponName.value = '裂空拳刃'
+  shockwaves.push({ x: player.x + player.facing * 45, y: fighterGroundY(player) - 68, vx: player.facing * 11, life: 32, maxLife: 32, type: 'rift' })
+  effects.push({ type: 'slash', x: player.x + player.facing * 60, y: fighterGroundY(player) - 65, facing: player.facing, life: 34, maxLife: 34 })
   roundText.value = '裂空掌！横扫近身！'
   addSkillParticles(enemy.x, fighterGroundY(enemy) - 55)
 }
@@ -130,6 +145,9 @@ function ultimateSkill() {
   skillTwoCooldown.value = 12
   hitEnemy(player, 150, 24, 9)
   roundText.value = '破军斩！'
+  weaponName.value = '破军神刃'
+  shockwaves.push({ x: player.x + player.facing * 50, y: fighterGroundY(player) - 72, vx: player.facing * 15, life: 42, maxLife: 42, type: 'ultimate' })
+  effects.push({ type: 'ultimate', x: enemy.x, y: fighterGroundY(enemy) - 70, facing: player.facing, life: 48, maxLife: 48 })
   addSkillParticles(enemy.x, fighterGroundY(enemy) - 65)
 }
 
@@ -236,14 +254,38 @@ function update(delta) {
   skillOneCooldown.value = Math.max(0, skillOneCooldown.value - delta / 60)
   skillTwoCooldown.value = Math.max(0, skillTwoCooldown.value - delta / 60)
 
+  sceneTime += delta
+
+  if (player.dash > 0 || Math.abs(player.vx) > 8) {
+    trails.push({ x: player.x, y: player.y, life: 12, color: '#e8d08a' })
+  }
+  if (enemy.dash > 0 || Math.abs(enemy.vx) > 8) {
+    trails.push({ x: enemy.x, y: enemy.y, life: 12, color: '#cf6e64' })
+  }
+
   for (const particle of particles) {
     particle.x += particle.vx
     particle.y += particle.vy
     particle.vy += 0.28
     particle.life -= delta
   }
+  for (const trail of trails) trail.life -= delta
+  for (const effect of effects) effect.life -= delta
+  for (const wave of shockwaves) {
+    wave.x += wave.vx * delta
+    wave.life -= delta
+  }
   for (let i = particles.length - 1; i >= 0; i -= 1) {
     if (particles[i].life <= 0) particles.splice(i, 1)
+  }
+  for (let i = trails.length - 1; i >= 0; i -= 1) {
+    if (trails[i].life <= 0) trails.splice(i, 1)
+  }
+  for (let i = effects.length - 1; i >= 0; i -= 1) {
+    if (effects[i].life <= 0) effects.splice(i, 1)
+  }
+  for (let i = shockwaves.length - 1; i >= 0; i -= 1) {
+    if (shockwaves[i].life <= 0) shockwaves.splice(i, 1)
   }
 
   if (enemyHealth.value <= 0) {
@@ -277,6 +319,14 @@ function drawStickFighter(fighter, isPlayer) {
     context.stroke()
   }
 
+  if (fighter.attackType === 'ultimate' && fighter.attacking > 0) {
+    context.strokeStyle = '#f3d88a'
+    context.lineWidth = 10
+    context.beginPath()
+    context.arc(25 * facing, -58, 55, -1.3, 1.25)
+    context.stroke()
+  }
+
   context.strokeStyle = stroke
   context.fillStyle = stroke
   context.lineWidth = 7
@@ -307,6 +357,39 @@ function drawStickFighter(fighter, isPlayer) {
   context.lineTo(24, 0)
   context.stroke()
 
+  if (isPlayer) {
+    context.save()
+    context.translate(24 + attackStep * 0.6, -55)
+    context.rotate(fighter.attacking > 0 ? -0.75 : -0.25)
+    context.strokeStyle = weaponName.value === '玄铁重刃' ? '#8fc0c9' : '#f1d58b'
+    context.fillStyle = context.strokeStyle
+    context.lineWidth = weaponName.value === '玄铁重刃' ? 8 : 5
+    context.beginPath()
+    context.moveTo(0, 0)
+    context.lineTo(58 + (weaponName.value === '玄铁重刃' ? 12 : 0), 0)
+    context.stroke()
+    if (weaponName.value !== '疾风短剑') {
+      context.beginPath()
+      context.moveTo(58, -7)
+      context.lineTo(70, 0)
+      context.lineTo(58, 7)
+      context.closePath()
+      context.fill()
+    }
+    context.restore()
+  } else {
+    context.save()
+    context.translate(24, -55)
+    context.rotate(fighter.attacking > 0 ? -0.8 : -0.2)
+    context.strokeStyle = '#c96b62'
+    context.lineWidth = 6
+    context.beginPath()
+    context.moveTo(0, 0)
+    context.lineTo(54, 0)
+    context.stroke()
+    context.restore()
+  }
+
   context.restore()
 }
 
@@ -314,26 +397,116 @@ function draw() {
   const rect = canvas.getBoundingClientRect()
   context.clearRect(0, 0, rect.width, rect.height)
 
-  context.fillStyle = '#18202a'
+  const sky = context.createLinearGradient(0, 0, 0, rect.height)
+  sky.addColorStop(0, '#111925')
+  sky.addColorStop(0.65, '#263342')
+  sky.addColorStop(1, '#171c22')
+  context.fillStyle = sky
   context.fillRect(0, 0, rect.width, rect.height)
+
+  context.fillStyle = 'rgba(232, 208, 138, 0.10)'
+  for (let i = 0; i < 18; i += 1) {
+    const x = (i * 83 + sceneTime * 0.12) % (rect.width + 40) - 20
+    const y = 35 + (i % 5) * 26
+    context.beginPath()
+    context.arc(x, y, i % 3 === 0 ? 1.8 : 1, 0, Math.PI * 2)
+    context.fill()
+  }
+
+  context.fillStyle = '#202733'
+  for (let i = 0; i < 7; i += 1) {
+    const x = i * 135 - 30
+    const height = 80 + (i % 3) * 28
+    context.fillRect(x, rect.height - 54 - height, 118, height)
+    context.fillStyle = i % 2 === 0 ? 'rgba(213, 184, 102, 0.13)' : 'rgba(111, 164, 170, 0.10)'
+    for (let row = 0; row < 3; row += 1) {
+      for (let col = 0; col < 3; col += 1) {
+        context.fillRect(x + 18 + col * 28, rect.height - 54 - height + 18 + row * 26, 8, 10)
+      }
+    }
+    context.fillStyle = '#202733'
+  }
+
   context.fillStyle = '#202b36'
   context.fillRect(0, rect.height - 54, rect.width, 54)
-
   context.strokeStyle = 'rgba(232, 208, 138, 0.12)'
   context.lineWidth = 1
   for (let x = 0; x < rect.width; x += 40) {
     context.beginPath()
-    context.moveTo(x, 0)
-    context.lineTo(x, rect.height - 54)
+    context.moveTo(x, rect.height - 54)
+    context.lineTo(x - 18, rect.height)
     context.stroke()
   }
+  context.beginPath()
+  context.moveTo(48, rect.height - 15)
+  context.lineTo(120, rect.height - 11)
+  context.lineTo(92, rect.height - 5)
+  context.stroke()
+  context.beginPath()
+  context.moveTo(rect.width - 140, rect.height - 18)
+  context.lineTo(rect.width - 72, rect.height - 8)
+  context.stroke()
+
+  for (const lanternX of [55, rect.width - 55]) {
+    const glow = context.createRadialGradient(lanternX, 72, 2, lanternX, 72, 42)
+    glow.addColorStop(0, 'rgba(213, 184, 102, 0.28)')
+    glow.addColorStop(1, 'rgba(213, 184, 102, 0)')
+    context.fillStyle = glow
+    context.fillRect(lanternX - 42, 30, 84, 84)
+    context.fillStyle = '#b99a54'
+    context.fillRect(lanternX - 9, 58, 18, 24)
+  }
+
+  for (const trail of trails) {
+    const alpha = Math.max(0, trail.life / 12)
+    context.globalAlpha = alpha * 0.28
+    context.strokeStyle = trail.color
+    context.lineWidth = 7
+    context.beginPath()
+    context.arc(trail.x, rect.height - 54 - trail.y - 88, 18, 0, Math.PI * 2)
+    context.stroke()
+  }
+  context.globalAlpha = 1
 
   drawStickFighter(player, true)
   drawStickFighter(enemy, false)
 
-  context.fillStyle = '#d5b866'
+  for (const effect of effects) {
+    const progress = 1 - effect.life / effect.maxLife
+    context.save()
+    context.translate(effect.x, effect.y)
+    context.scale(effect.facing, 1)
+    context.globalAlpha = Math.max(0, 1 - progress)
+    context.lineWidth = 8 - progress * 5
+    if (effect.type === 'ultimate') {
+      context.strokeStyle = '#f3d88a'
+      context.beginPath()
+      context.arc(0, 0, 28 + progress * 90, -1.2, 1.2)
+      context.stroke()
+    } else {
+      context.strokeStyle = '#69a7b8'
+      context.beginPath()
+      context.arc(-20, 0, 35 + progress * 70, -1.1, 1.1)
+      context.stroke()
+    }
+    context.restore()
+  }
+
   for (const particle of particles) {
+    context.fillStyle = particle.life > 18 ? '#f3d88a' : '#69a7b8'
     context.fillRect(particle.x, particle.y, 4, 4)
+  }
+
+  if (won.value || lost.value) {
+    context.fillStyle = 'rgba(8, 11, 15, 0.72)'
+    context.fillRect(0, 0, rect.width, rect.height)
+    context.textAlign = 'center'
+    context.fillStyle = won.value ? '#e8d08a' : '#cf6e64'
+    context.font = 'bold 54px Impact, Microsoft YaHei'
+    context.fillText(won.value ? '胜 利' : '败 北', rect.width / 2, rect.height * 0.48)
+    context.fillStyle = '#d8d4c8'
+    context.font = '16px Microsoft YaHei'
+    context.fillText(won.value ? '赤影已被击倒' : '再战一局，重整旗鼓', rect.width / 2, rect.height * 0.48 + 38)
   }
 }
 
@@ -368,7 +541,7 @@ onBeforeUnmount(() => {
   <div class="fight-page">
     <header class="fight-header">
       <div>
-        <p>地下擂台</p>
+        <p>地下擂台 · 第七战场</p>
         <h1>火柴人格斗</h1>
       </div>
       <button class="start-button" :disabled="started && !won && !lost" @click="resetRound">
@@ -383,7 +556,10 @@ onBeforeUnmount(() => {
             <div class="health-name">白影 <span>{{ Math.ceil(playerHealth) }}</span></div>
             <div class="health-track"><i :style="{ width: `${playerHealth}%` }"></i></div>
           </div>
-          <div class="round-score">{{ healthLabel }}</div>
+          <div class="round-score">
+        <span>VS</span>
+        <strong>{{ healthLabel }}</strong>
+      </div>
           <div class="health-side enemy-side">
             <div class="health-name"><span>{{ Math.ceil(enemyHealth) }}</span> 赤影</div>
             <div class="health-track"><i :style="{ width: `${enemyHealth}%` }"></i></div>
@@ -409,6 +585,10 @@ onBeforeUnmount(() => {
           <span>连击</span>
           <strong>x{{ combo }}</strong>
         </div>
+        <div class="weapon-box">
+          <span>当前武器</span>
+          <strong>{{ weaponName }}</strong>
+        </div>
         <div class="control-title">基础操作</div>
         <div class="control-row"><b>A / D</b><span>左右移动</span></div>
         <div class="control-row"><b>W</b><span>跳跃</span></div>
@@ -418,6 +598,11 @@ onBeforeUnmount(() => {
         <div class="control-row"><b>U</b><span>格挡减伤</span></div>
 
         <div class="control-title skill-title">技能</div>
+        <div class="skill-preview">
+          <div class="skill-icon rift">裂</div>
+          <div class="skill-icon ultimate">破</div>
+          <div class="skill-icon guard">挡</div>
+        </div>
         <div class="skill-row" :class="{ ready: skillOneReady }">
           <b>O 裂空掌</b>
           <span>{{ skillOneReady ? '可释放' : `${Math.ceil(skillOneCooldown)}s` }}</span>
@@ -447,7 +632,9 @@ onBeforeUnmount(() => {
 .fight-page {
   min-height: calc(100vh - 124px);
   padding: 20px;
-  background: linear-gradient(135deg, #171b21 0%, #242a32 58%, #11151a 100%);
+  background:
+    radial-gradient(circle at 18% 18%, rgba(216, 184, 102, 0.08), transparent 22%),
+    linear-gradient(135deg, #171b21 0%, #242a32 58%, #11151a 100%);
   color: #ebe8dc;
   border-radius: 8px;
 }
@@ -504,7 +691,9 @@ onBeforeUnmount(() => {
 .health-track { height: 9px; overflow: hidden; background: #343943; border: 1px solid #4b515b; }
 .health-track i { display: block; height: 100%; background: #d8b95f; transition: width 0.18s; }
 .enemy-side .health-track i { margin-left: auto; background: #c96b62; }
-.round-score { text-align: center; color: #9da5af; font-size: 12px; }
+.round-score { display: flex; flex-direction: column; align-items: center; color: #9da5af; font-size: 10px; }
+.round-score span { color: #d8b95f; font-size: 12px; }
+.round-score strong { margin-top: 3px; font-size: 12px; }
 
 .fight-canvas {
   display: block;
@@ -547,11 +736,41 @@ onBeforeUnmount(() => {
   color: #969fa9;
 }
 .combo-box strong { color: #d8b95f; font-size: 32px; }
+.weapon-box {
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  border-bottom: 1px solid rgba(216, 184, 102, 0.12);
+  color: #969fa9;
+  font-size: 12px;
+}
+.weapon-box strong { color: #e1c778; font-size: 14px; }
 .control-title { height: 42px; display: flex; align-items: center; color: #969fa9; font-size: 13px; }
 .control-row { min-height: 46px; display: grid; grid-template-columns: 58px 1fr; align-items: center; border-top: 1px solid rgba(216, 184, 102, 0.08); }
 .control-row b { color: #e1c778; }
 .control-row span { color: #adb5bf; font-size: 13px; }
 .skill-title { border-top: 1px solid rgba(216, 184, 102, 0.08); }
+.skill-preview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.skill-icon {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(216, 184, 102, 0.14);
+  border-radius: 50%;
+  color: #d8d4c8;
+  background: radial-gradient(circle, rgba(216, 184, 102, 0.14), rgba(18, 24, 30, 0.8) 68%);
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 18px;
+}
+.skill-icon.ultimate { color: #f1d58b; border-color: rgba(241, 213, 139, 0.38); }
+.skill-icon.guard { color: #82bac8; border-color: rgba(130, 186, 200, 0.38); }
 .skill-row {
   min-height: 42px;
   display: flex;
