@@ -58,7 +58,8 @@ const defaultMenus = [
       { id: 21, menuName: '抓鬼试炼', path: '/jiping/jiping', icon: 'Aim', children: [] },
       { id: 22, menuName: '火柴人格斗', path: '/game/stick-fight', icon: 'Lightning', children: [] },
       { id: 23, menuName: '贪吃蛇', path: '/game/snake', icon: 'ForkSpoon', children: [] },
-      { id: 24, menuName: '俄罗斯方块', path: '/game/tetris', icon: 'Grid', children: [] }
+      { id: 24, menuName: '俄罗斯方块', path: '/game/tetris', icon: 'Grid', children: [] },
+      { id: 25, menuName: '扫雷', path: '/game/minesweeper', icon: 'Bell', children: [] }
     ]
   },
   {
