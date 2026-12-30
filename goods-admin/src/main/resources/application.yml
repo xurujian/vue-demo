@@ -25,6 +25,20 @@ mybatis-plus:
   mapper-locations: classpath:mapper/**/*.xml
   type-aliases-package: com.admin.entity
 # jwt：商品后台独立密钥，交易系统不通用（各自独立登录）
+# 邮箱验证码：未配置 SMTP 时验证码写入后端日志，生产环境请配置真实邮箱
+spring:
+  mail:
+    host: "${MAIL_HOST:}"
+    port: "${MAIL_PORT:587}"
+    username: "${MAIL_USERNAME:}"
+    password: "${MAIL_PASSWORD:}"
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
 jwt:
   secret: goods-admin-sso-secret-key-goods-admin-2026
   expire: 3600000

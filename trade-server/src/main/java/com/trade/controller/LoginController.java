@@ -41,10 +41,32 @@ public class LoginController {
      */
     @PostMapping("/login")
     public Result<Map<String, Object>> login(@RequestBody LoginDTO dto) {
+        String loginName = dto.getUsername() == null ? "" : dto.getUsername().trim();
         SysUser user = userService.lambdaQuery()
-                .eq(SysUser::getUsername, dto.getUsername())
+                .eq(SysUser::getUsername, loginName)
+                .eq(SysUser::getStatus, 1)
                 .one();
         if (user == null) {
+            user = userService.lambdaQuery()
+                    .eq(SysUser::getPhone, loginName)
+                    .eq(SysUser::getStatus, 1)
+                    .one();
+        }
+        if (user == null) {
+            user = userService.lambdaQuery()
+                    .eq(SysUser::getEmail, loginName)
+                    .eq(SysUser::getStatus, 1)
+                    .one();
+        }
+        if (user == null) {
+            user = userService.lambdaQuery()
+                    .eq(SysUser::getNickname, loginName)
+                    .eq(SysUser::getStatus, 1)
+                    .last("LIMIT 1")
+                    .one();
+        }
+        if (user == null) {
+            log.warn("登录账号不存在或已停用：{}", loginName);
             return Result.fail("账号不存在");
         }
         String storedPassword = user.getPassword();

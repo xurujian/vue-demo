@@ -10,8 +10,8 @@ export function fetchGoodsList(keyword) {
 /**
  * 已上架商品（下单页展示）：GET /goods/onSale（trade-server 交易系统只读接口）
  */
-export function fetchOnSaleGoods() {
-  return tradeRequest.get('/goods/onSale')
+export function fetchOnSaleGoods(params = {}) {
+  return tradeRequest.get('/goods/onSale', { params })
 }
 
 /**

@@ -229,8 +229,8 @@ async function handleLogout() {
 
 <template>
   <el-container class="layout">
-    <el-aside width="220px" class="layout-aside">
-      <div class="brand">Admin 后台管理</div>
+    <el-aside width="200px" class="layout-aside">
+      <div class="brand">交易系统</div>
       <el-menu
         :default-active="route.path"
         router
@@ -373,6 +373,9 @@ async function handleLogout() {
 }
 
 .layout-menu :deep(.el-menu-item.is-active) {
+  margin: 4px 8px;
+  width: calc(100% - 16px);
+  border-radius: 6px;
   background-color: #409eff;
 }
 
@@ -381,10 +384,12 @@ async function handleLogout() {
 }
 
 .layout-header {
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   background-color: #ffffff;
+  padding: 0 20px;
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
   z-index: 10;
 }
@@ -407,8 +412,31 @@ async function handleLogout() {
   gap: 12px;
 }
 
+@media (max-width: 900px) {
+  .layout-aside { width: 72px !important; }
+  .brand { padding: 0; text-align: center; font-size: 0; }
+  .brand::after { content: 'XV'; font-size: 15px; }
+  .layout-menu :deep(.el-sub-menu__title span),
+  .layout-menu :deep(.el-menu-item span) { display: none; }
+  .layout-menu :deep(.el-sub-menu__title),
+  .layout-menu :deep(.el-menu-item) { justify-content: center; padding: 0 !important; }
+  .layout-main { padding: 12px; }
+  .header-right { gap: 6px; }
+  .header-right .el-tag { display: none; }
+}
+
+@media (max-width: 560px) {
+  .layout-header { height: 56px !important; padding: 0 10px; }
+  .layout-main { padding: 8px; }
+  .cart-badge :deep(.el-button) { width: 38px; padding: 8px; }
+  .cart-badge :deep(.el-button span) { display: none; }
+  .cart-row { grid-template-columns: 1fr 96px 44px; }
+}
+
+:deep(.el-drawer) { max-width: 100vw; }
+
 .layout-main {
-  background-color: #f5f7fa;
+  background: linear-gradient(180deg, #f7f8fa 0%, #f2f4f7 100%);
   padding: 20px;
   overflow-y: auto;
 }

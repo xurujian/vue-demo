@@ -149,7 +149,7 @@ router.beforeEach((to) => {
     return { path: '/order/create' }
   }
   const pageTitle = typeof to.meta.title === 'string' ? to.meta.title : ''
-  document.title = pageTitle ? `${pageTitle} - Admin 后台管理` : 'Admin 后台管理'
+  document.title = pageTitle ? `${pageTitle} - 交易系统` : '交易系统'
 })
 
 export default router

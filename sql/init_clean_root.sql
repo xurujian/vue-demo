@@ -116,12 +116,15 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   `password` VARCHAR(100) NOT NULL COMMENT '密码（BCrypt加密）',
   `nickname` VARCHAR(50) DEFAULT NULL,
   `phone` VARCHAR(20) DEFAULT NULL,
+  `email` VARCHAR(100) DEFAULT NULL,
   `role` VARCHAR(20) DEFAULT 'USER' COMMENT 'ROOT-超级管理员 ADMIN-后台用户 USER-普通用户',
   `status` TINYINT DEFAULT 1 COMMENT '1启用 0禁用',
   `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
   `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `username` (`username`)
+  UNIQUE KEY `username` (`username`),
+  UNIQUE KEY `uk_sys_user_phone` (`phone`),
+  UNIQUE KEY `uk_sys_user_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ------------------------------------------------------------

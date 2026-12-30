@@ -293,6 +293,12 @@ onMounted(loadGoods)
 </template>
 
 <style scoped>
+.goods-list :deep(.el-card) { border: none; border-radius: 8px; }
+.goods-list :deep(.el-card__header) { padding: 14px 18px; }
+.goods-list :deep(.el-card__body) { padding: 16px 18px 18px; }
+.goods-list :deep(.el-table th.el-table__cell) { background: #f7f8fa; color: #606266; }
+.goods-list :deep(.el-table td.el-table__cell) { padding: 12px 0; }
+
 .card-header {
   display: flex;
   align-items: center;
@@ -305,6 +311,12 @@ onMounted(loadGoods)
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .card-header { align-items: flex-start; }
+  .header-actions { width: 100%; }
+  .search-input { flex: 1; }
 }
 
 .search-input {

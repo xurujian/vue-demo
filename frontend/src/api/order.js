@@ -11,8 +11,8 @@ export function createOrder(data) {
 /**
  * 订单列表：GET /order/list（含收货地址与商品明细）
  */
-export function fetchOrderList() {
-  return tradeRequest.get('/order/list')
+export function fetchOrderList(params = {}) {
+  return tradeRequest.get('/order/list', { params })
 }
 
 /**

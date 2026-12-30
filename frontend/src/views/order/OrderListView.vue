@@ -10,6 +10,9 @@ const PAY_METHOD_TEXT = { ALIPAY: '支付宝' }
 
 const loading = ref(false)
 const orderList = ref([])
+const totalOrders = ref(0)
+const currentPage = ref(1)
+const pageSize = ref(10)
 const payingId = ref(null)
 const checking = ref(false)
 const payDialogVisible = ref(false)
@@ -38,6 +41,17 @@ const statusMap = {
 
 function formatTime(value) {
   return value ? String(value).replace('T', ' ').slice(0, 19) : '-'
+}
+
+function handlePageChange(page) {
+  currentPage.value = page
+  loadOrders()
+}
+
+function handlePageSizeChange(size) {
+  pageSize.value = size
+  currentPage.value = 1
+  loadOrders()
 }
 
 function statusOf(status) {
@@ -71,8 +85,10 @@ function itemCover(item) {
 async function loadOrders() {
   loading.value = true
   try {
-    const res = await fetchOrderList()
-    orderList.value = res.data || []
+    const res = await fetchOrderList({ page: currentPage.value, size: pageSize.value })
+    const pageData = res.data || {}
+    orderList.value = Array.isArray(pageData) ? pageData : (pageData.records || [])
+    totalOrders.value = Number(pageData.total || orderList.value.length)
   } catch {
     // 错误提示已由请求拦截器统一处理
   } finally {
@@ -196,7 +212,7 @@ onUnmounted(stopPolling)
     <el-card shadow="never">
       <template #header>
         <div class="card-header">
-          <span>订单列表（共 {{ orderList.length }} 笔）</span>
+          <span>订单列表（共 {{ totalOrders }} 笔）</span>
           <el-button link type="primary" @click="loadOrders">刷新</el-button>
         </div>
       </template>
@@ -322,6 +338,19 @@ onUnmounted(stopPolling)
           <el-empty description="暂无订单，去「订单下单」创建一笔吧" :image-size="80" />
         </template>
       </el-table>
+
+      <div v-if="totalOrders > 0" class="order-pagination">
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="totalOrders"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @current-change="handlePageChange"
+          @size-change="handlePageSizeChange"
+        />
+      </div>
     </el-card>
 
     <el-dialog
@@ -356,6 +385,16 @@ onUnmounted(stopPolling)
 </template>
 
 <style scoped>
+.order-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+@media (max-width: 760px) {
+  .order-pagination { justify-content: center; overflow-x: auto; }
+}
+
 .card-header {
   display: flex;
   align-items: center;

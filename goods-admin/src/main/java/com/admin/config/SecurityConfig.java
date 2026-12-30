@@ -30,7 +30,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/login").permitAll()
+                        .requestMatchers("/login", "/register", "/register/send-email-code", "/password/reset/send-code", "/password/reset/confirm").permitAll()
                         // 上传的图片通过 img 标签直接访问，不携带 JWT，需放行
                         .requestMatchers("/uploads/**").permitAll()
                         .anyRequest().authenticated()

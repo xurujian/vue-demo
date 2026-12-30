@@ -5,6 +5,22 @@ import { goodsRequest, tradeRequest } from '@/utils/request'
  * 请求体 { username, password }
  * 返回 { token, userId, username, nickname }
  */
+export function sendRegisterEmailCode(data) {
+  return goodsRequest.post('/register/send-email-code', data)
+}
+
+export function sendPasswordResetCode(data) {
+  return goodsRequest.post('/password/reset/send-code', data)
+}
+
+export function confirmPasswordReset(data) {
+  return goodsRequest.post('/password/reset/confirm', data)
+}
+
+export function registerGoods(data) {
+  return goodsRequest.post('/register', data)
+}
+
 export function loginGoods(data) {
   return goodsRequest.post('/login', data)
 }

@@ -4,6 +4,8 @@ import com.trade.common.Result;
 import com.trade.dto.CreateOrderDTO;
 import com.trade.dto.RefundDTO;
 import com.trade.entity.Order;
+import com.trade.entity.SysUser;
+import com.trade.service.SysUserService;
 import com.trade.service.OrderService;
 import com.trade.vo.OrderVO;
 import jakarta.annotation.Resource;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Slf4j
 @RestController
@@ -29,6 +32,9 @@ public class OrderController {
 
     @Resource
     private OrderService orderService;
+
+    @Resource
+    private SysUserService sysUserService;
 
     private Long currentUserId() {
         return (Long) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -54,8 +60,33 @@ public class OrderController {
      * 订单列表（含下单用户、收货地址与商品明细）
      */
     @GetMapping("/list")
-    public Result<List<OrderVO>> list() {
-        return Result.success(orderService.listOrders());
+    public Result<Map<String, Object>> list(
+            @RequestParam(defaultValue = "1") Long page,
+            @RequestParam(defaultValue = "10") Long size) {
+        Long userId = currentUserId();
+        SysUser current = sysUserService.getById(userId);
+        boolean staff = current != null && !"USER".equals(current.getRole());
+
+        List<OrderVO> all = orderService.listOrders();
+        if (!staff) {
+            all = all.stream()
+                    .filter(order -> Objects.equals(order.getUserId(), userId))
+                    .collect(java.util.stream.Collectors.toList());
+        }
+
+        long currentPage = Math.max(page == null ? 1L : page, 1L);
+        long pageSize = Math.max(1L, Math.min(size == null ? 10L : size, 100L));
+        long total = all.size();
+        int from = (int) Math.min((currentPage - 1) * pageSize, total);
+        int to = (int) Math.min(from + pageSize, total);
+        List<OrderVO> records = all.subList(from, to);
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("records", records);
+        data.put("total", total);
+        data.put("current", currentPage);
+        data.put("pageSize", pageSize);
+        return Result.success(data);
     }
 
     /**

@@ -22,6 +22,8 @@ public class SysUser {
 
     private String phone;
 
+    private String email;
+
     private Integer status;
 
     /** ROOT-超级管理员 ADMIN-后台用户 USER-普通用户 */
