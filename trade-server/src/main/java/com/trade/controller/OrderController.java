@@ -5,6 +5,8 @@ import com.trade.dto.CreateOrderDTO;
 import com.trade.dto.RefundDTO;
 import com.trade.entity.Order;
 import com.trade.entity.SysUser;
+import com.trade.mq.OrderCreatedEvent;
+import com.trade.mq.OrderEventProducer;
 import com.trade.service.SysUserService;
 import com.trade.service.OrderService;
 import com.trade.vo.OrderVO;
@@ -36,6 +38,9 @@ public class OrderController {
     @Resource
     private SysUserService sysUserService;
 
+    @Resource
+    private OrderEventProducer orderEventProducer;
+
     private Long currentUserId() {
         return (Long) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
@@ -53,6 +58,12 @@ public class OrderController {
         data.put("orderNo", order.getOrderNo());
         data.put("totalAmount", order.getTotalAmount());
         log.info("用户 {} 下单成功，订单号 {}", userId, order.getOrderNo());
+        try {
+            orderEventProducer.publishOrderCreated(new OrderCreatedEvent(
+                    order.getId(), userId, order.getOrderNo(), order.getTotalAmount(), order.getCreateTime()));
+        } catch (Exception e) {
+            log.warn("订单创建消息发送失败，已降级，不影响下单：{}", e.getMessage());
+        }
         return Result.success(data);
     }
 
