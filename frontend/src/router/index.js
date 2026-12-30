@@ -109,6 +109,12 @@ const routes = [
         name: 'system-user',
         component: () => import('@/views/system/UserManageView.vue'),
         meta: { title: '用户管理' }
+      },
+      {
+        path: 'system/operation-log',
+        name: 'operation-log',
+        component: () => import('@/views/system/OperationLogView.vue'),
+        meta: { title: '操作日志' }
       }
     ]
   },

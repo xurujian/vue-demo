@@ -2,5 +2,6 @@
 <project version="4">
   <component name="DataSourcePerFileMappings">
     <file url="file://$PROJECT_DIR$/sql/add_festival_games_menu.sql" value="3d962e7c-ed15-4034-8611-3f47cc6342a8" />
+    <file url="file://$PROJECT_DIR$/sql/unique_phone_register.sql" value="3d962e7c-ed15-4034-8611-3f47cc6342a8" />
   </component>
 </project>

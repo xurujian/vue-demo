@@ -123,8 +123,17 @@ public class LoginController {
         String nickname = dto.getNickname() == null ? "" : dto.getNickname().trim();
         String password = dto.getPassword() == null ? "" : dto.getPassword().trim();
 
-        if (!phone.matches("^1[3-9]\\d{9}$")) {
+        if (!username.matches("^[A-Za-z0-9_\\u4e00-\\u9fa5]{2,20}$")) {
+            return Result.fail("用户名需为2到20位，支持中英文、数字和下划线");
+        }
+        if (!email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            return Result.fail("请输入有效的邮箱地址");
+        }
+        if (!phone.isEmpty() && !phone.matches("^1[3-9]\\d{9}$")) {
             return Result.fail("请输入有效的11位手机号");
+        }
+        if (!code.matches("^\\d{6}$")) {
+            return Result.fail("请输入6位邮箱验证码");
         }
         if (password.length() < 6 || password.length() > 32) {
             return Result.fail("密码长度需为6到32位");

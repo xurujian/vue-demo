@@ -2,5 +2,6 @@
 <project version="4">
   <component name="SqlDialectMappings">
     <file url="file://$PROJECT_DIR$/sql/add_festival_games_menu.sql" dialect="MySQL" />
+    <file url="file://$PROJECT_DIR$/sql/unique_phone_register.sql" dialect="MySQL" />
   </component>
 </project>

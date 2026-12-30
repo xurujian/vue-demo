@@ -23,7 +23,6 @@ const form = reactive({
   registerEmailCode: '',
   registerUsername: '',
   resetEmail: '',
-  resetPhone: '',
   nickname: '',
   password: '',
   confirmPassword: '',
@@ -66,6 +65,17 @@ const rules = computed(() => activeMode.value === 'forgot'
       }]
     })
 
+function startResetCountdown() {
+  resetCountdown.value = 60
+  resetTimer = setInterval(() => {
+    resetCountdown.value -= 1
+    if (resetCountdown.value <= 0) {
+      clearInterval(resetTimer)
+      resetTimer = null
+    }
+  }, 1000)
+}
+
 async function sendRegisterCode() {
   if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
     ElMessage.warning('请输入有效的邮箱地址')
@@ -81,7 +91,7 @@ async function sendRegisterCode() {
 
 async function sendResetCode() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.resetEmail || '')) {
-    ElMessage.warning('请输入有效的11位手机号')
+    ElMessage.warning('请输入有效的邮箱地址')
     return
   }
   if (resetCountdown.value > 0) return
@@ -89,14 +99,7 @@ async function sendResetCode() {
   try {
     await sendPasswordResetCode({ email: form.resetEmail })
     ElMessage.success('验证码已发送')
-    resetCountdown.value = 60
-    resetTimer = setInterval(() => {
-      resetCountdown.value -= 1
-      if (resetCountdown.value <= 0) {
-        clearInterval(resetTimer)
-        resetTimer = null
-      }
-    }, 1000)
+    startResetCountdown()
   } catch {
     // 错误提示已由请求拦截器统一处理
   }
@@ -118,7 +121,7 @@ async function handleSubmit() {
       })
       ElMessage.success('密码重置成功，请重新登录')
       activeMode.value = 'login'
-      form.username = form.resetPhone
+      form.username = form.resetEmail
       form.password = ''
       form.resetCode = ''
       form.resetPassword = ''
@@ -162,12 +165,12 @@ onBeforeUnmount(() => {
     <el-card class="login-card" shadow="always">
       <div class="login-header">
         <h2>交易系统</h2>
-        <p>{{ activeMode === 'login' ? '登录后进入商城与休闲功能' : activeMode === 'register' ? '使用手机号注册普通用户账号' : '通过短信验证码重置密码' }}</p>
+        <p>{{ activeMode === 'login' ? '登录后进入商城与休闲功能' : activeMode === 'register' ? '使用邮箱验证码注册普通用户账号' : '通过邮箱验证码重置密码' }}</p>
       </div>
 
       <el-segmented v-model="activeMode" block :options="[
         { label: '账号登录', value: 'login' },
-        { label: '手机号注册', value: 'register' },
+        { label: '邮箱注册', value: 'register' },
         { label: '忘记密码', value: 'forgot' }
       ]" class="mode-switch" />
 
@@ -185,7 +188,18 @@ onBeforeUnmount(() => {
           <el-form-item label="用户名" prop="registerUsername">
             <el-input v-model="form.registerUsername" placeholder="请输入登录用户名" size="large" maxlength="20" clearable />
           </el-form-item>
-          <el-form-item label="手机号" prop="phone">
+          <el-form-item label="邮箱" prop="email">
+            <div class="reset-email-row">
+              <el-input v-model="form.email" placeholder="请输入邮箱地址" size="large" maxlength="100" clearable />
+              <el-button size="large" :disabled="resetCountdown > 0" @click="sendRegisterCode">
+                {{ resetCountdown > 0 ? `${resetCountdown}秒后重发` : '发送验证码' }}
+              </el-button>
+            </div>
+          </el-form-item>
+          <el-form-item label="邮箱验证码" prop="registerEmailCode">
+            <el-input v-model="form.registerEmailCode" placeholder="请输入6位邮箱验证码" size="large" maxlength="6" clearable />
+          </el-form-item>
+          <el-form-item label="手机号（选填）" prop="phone">
             <el-input v-model="form.phone" placeholder="请输入11位手机号" size="large" maxlength="11" clearable />
           </el-form-item>
           <el-form-item label="昵称" prop="nickname">
@@ -194,9 +208,9 @@ onBeforeUnmount(() => {
         </template>
 
         <template v-if="activeMode === 'forgot'">
-          <el-form-item label="手机号" prop="resetPhone">
-            <div class="reset-phone-row">
-              <el-input v-model="form.resetPhone" placeholder="请输入注册手机号" size="large" maxlength="11" clearable />
+          <el-form-item label="邮箱" prop="resetEmail">
+            <div class="reset-email-row">
+              <el-input v-model="form.resetEmail" placeholder="请输入注册邮箱" size="large" maxlength="100" clearable />
               <el-button size="large" :disabled="resetCountdown > 0" @click="sendResetCode">
                 {{ resetCountdown > 0 ? `${resetCountdown}秒后重发` : '发送验证码' }}
               </el-button>
@@ -274,7 +288,7 @@ onBeforeUnmount(() => {
 
 .mode-switch { margin-bottom: 18px; }
 
-.reset-phone-row { display: grid; grid-template-columns: 1fr 112px; gap: 8px; width: 100%; }
+.reset-email-row { display: grid; grid-template-columns: 1fr 112px; gap: 8px; width: 100%; }
 
 .login-button {
   width: 100%;

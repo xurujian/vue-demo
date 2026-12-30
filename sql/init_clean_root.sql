@@ -209,6 +209,7 @@ VALUES (1, 'admin', '$2a$10$DsTsOZVm3cL7.xhrZmcHRut0c3jTnS12xdlgmo2iI2gd32DA/h2U
 REPLACE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `path`, `component`, `perms`, `type`, `icon`, `sort`, `status`) VALUES
 (1,  0, '系统管理', '/system',        'Layout',                    NULL,              1, 'Setting',      4, 1),
 (2,  1, '用户管理', '/system/user',   'system/UserManageView',     'sys:user:list',   2, 'User',         1, 1),
+(27, 1, '操作日志', '/system/operation-log', 'system/OperationLogView', 'sys:log:list', 2, 'Document', 2, 1),
 (5,  0, '商品管理', '/goods',         'Layout',                    NULL,              1, 'Goods',        2, 1),
 (6,  5, '商品列表', '/goods/list',    'goods/GoodsListView',       'goods:list',      2, 'List',         1, 1),
 (7,  0, '订单管理', '/order',         'Layout',                    NULL,              1, 'Document',     3, 1),

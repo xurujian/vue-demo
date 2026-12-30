@@ -79,7 +79,8 @@ const defaultMenus = [
     path: '/system',
     icon: 'Setting',
     children: [
-      { id: 2, menuName: '用户管理', path: '/system/user', icon: 'User', children: [] }
+      { id: 2, menuName: '用户管理', path: '/system/user', icon: 'User', children: [] },
+      { id: 27, menuName: '操作日志', path: '/system/operation-log', icon: 'Document', children: [] }
     ]
   }
 ]

@@ -1,6 +1,10 @@
 package com.admin.aspect;
 
 import com.admin.common.Result;
+import com.admin.entity.OperationLog;
+import com.admin.entity.SysUser;
+import com.admin.service.OperationLogService;
+import com.admin.service.SysUserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
 import jakarta.servlet.ServletRequest;
@@ -18,6 +22,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -41,6 +46,12 @@ public class WebLogAspect {
     @Resource
     private ObjectMapper objectMapper;
 
+    @Resource
+    private OperationLogService operationLogService;
+
+    @Resource
+    private SysUserService userService;
+
     @Pointcut("execution(* com.admin.controller..*.*(..))")
     public void controllerPointcut() {
     }
@@ -59,12 +70,19 @@ public class WebLogAspect {
                 formatArgs(joinPoint.getArgs()));
 
         long start = System.currentTimeMillis();
+        ServletRequestAttributes currentAttributes =
+                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        String method = currentAttributes == null ? "" : currentAttributes.getRequest().getMethod();
         try {
             Object result = joinPoint.proceed();
-            log.info("{} 结果={} 耗时={}ms", requestInfo, formatResult(result), System.currentTimeMillis() - start);
+            long duration = System.currentTimeMillis() - start;
+            log.info("{} 结果={} 耗时={}ms", requestInfo, formatResult(result), duration);
+            persistLog(signature, currentAttributes, joinPoint, method, 1, formatResult(result), duration);
             return result;
         } catch (Throwable e) {
-            log.warn("{} 异常={} 耗时={}ms", requestInfo, e.getMessage(), System.currentTimeMillis() - start);
+            long duration = System.currentTimeMillis() - start;
+            log.warn("{} 异常={} 耗时={}ms", requestInfo, e.getMessage(), duration);
+            persistLog(signature, currentAttributes, joinPoint, method, 0, e.getMessage(), duration);
             throw e;
         }
     }
@@ -116,6 +134,73 @@ public class WebLogAspect {
         } catch (Exception e) {
             return String.valueOf(arg);
         }
+    }
+
+    private void persistLog(MethodSignature signature,
+                            ServletRequestAttributes attributes,
+                            ProceedingJoinPoint joinPoint,
+                            String method,
+                            int status,
+                            String message,
+                            long duration) {
+        if (!"POST".equalsIgnoreCase(method)
+                && !"PUT".equalsIgnoreCase(method)
+                && !"DELETE".equalsIgnoreCase(method)) {
+            return;
+        }
+
+        Long userId = currentUserIdValue();
+        String username = null;
+        if (userId != null) {
+            SysUser user = userService.getById(userId);
+            if (user != null) {
+                username = user.getNickname() != null && !user.getNickname().isBlank()
+                        ? user.getNickname()
+                        : user.getUsername();
+            }
+        }
+
+        OperationLog logEntry = new OperationLog();
+        logEntry.setUserId(userId);
+        logEntry.setUsername(username);
+        logEntry.setModule(signature.getDeclaringType().getSimpleName().replace("Controller", ""));
+        logEntry.setAction(signature.getName());
+        logEntry.setMethod(method);
+        logEntry.setPath(attributes == null ? "" : attributes.getRequest().getRequestURI());
+        logEntry.setParams(truncate(desensitize(formatArgs(joinPoint.getArgs()))));
+        logEntry.setStatus(status);
+        logEntry.setMessage(truncate(message == null ? "" : message, 500));
+        logEntry.setIp(clientIp(attributes));
+        logEntry.setDurationMs(duration);
+        logEntry.setCreateTime(LocalDateTime.now());
+        try {
+            operationLogService.save(logEntry);
+        } catch (Exception e) {
+            log.warn("操作日志持久化失败：{}", e.getMessage());
+        }
+    }
+
+    private Long currentUserIdValue() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof Long userId) {
+            return userId;
+        }
+        return null;
+    }
+
+    private String clientIp(ServletRequestAttributes attributes) {
+        if (attributes == null) return "-";
+        jakarta.servlet.http.HttpServletRequest request = attributes.getRequest();
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
+    }
+
+    private String truncate(String text, int maxLength) {
+        if (text == null) return "";
+        return text.length() <= maxLength ? text : text.substring(0, maxLength) + "...";
     }
 
     private String desensitize(String text) {
